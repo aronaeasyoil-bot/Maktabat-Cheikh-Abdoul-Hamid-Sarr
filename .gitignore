@@ -19,3 +19,13 @@ WhatsApp Video 2026-06-29 at 13.16.34.mp4
 WhatsApp Video 2026-06-29 at 13.16.41.mp4
 WhatsApp Video 2026-06-29 at 13.16.46.mp4
 WhatsApp Video 2026-06-29 at 13.17.22.mp4
+
+node_modules
+.next
+next-env.d.ts
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+.data
+test-results
