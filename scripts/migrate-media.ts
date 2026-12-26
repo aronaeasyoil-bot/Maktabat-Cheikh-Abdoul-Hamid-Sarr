@@ -52,7 +52,7 @@ async function one(m: Item) {
       const codec = m.kind === "video"
         ? ["-c:v", "libx264", "-preset", "medium", "-crf", "24", "-pix_fmt", "yuv420p", "-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2", "-c:a", "aac", "-b:a", "96k", "-movflags", "+faststart"]
         : ["-vn", "-ac", "1", "-c:a", "libmp3lame", "-b:a", "64k"];
-      const r = spawnSync(ffmpeg, ["-y", "-v", "error", "-i", file, ...codec, "-map_metadata", "-1", out], { maxBuffer: 1e7 });
+      const r = spawnSync(ffmpeg, ["-y", "-v", "error", "-threads", "2", "-i", file, ...codec, "-threads", "2", "-map_metadata", "-1", out], { maxBuffer: 1e7 });
       if (r.status !== 0) throw new Error(`conversion ${r.stderr?.toString().slice(0, 120)}`);
       file = out; ext = m.kind === "video" ? "mp4" : "mp3"; mime = m.kind === "video" ? "video/mp4" : "audio/mpeg";
     }
@@ -72,7 +72,9 @@ async function one(m: Item) {
   } catch (e) { failed++; console.error(`Échec : ${m.title} (${(e as Error).message})`); } finally { await rm(raw, { force: true }); await rm(out, { force: true }); }
 }
 let i = 0;
-await Promise.all([1, 2, 3].map(async () => { while (i < items.length) await one(items[i++]); }));
+// Une seule tâche à la fois par défaut, en priorité basse : l'ordinateur reste utilisable.
+os.setPriority(os.constants.priority.PRIORITY_LOW);
+await Promise.all(Array.from({ length: Number(arg("--jobs") ?? 1) }).map(async () => { while (i < items.length) await one(items[i++]); }));
 await rm(dir, { recursive: true, force: true });
 await close();
 console.log(`${done} copiés, ${failed} échecs.`);
