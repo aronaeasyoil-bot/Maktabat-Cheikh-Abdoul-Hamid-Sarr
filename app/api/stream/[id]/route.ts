@@ -2,7 +2,7 @@ import { createReadStream } from "node:fs";
 import path from "node:path";
 import { Readable } from "node:stream";
 import { currentUser, subscriptionEnd } from "@/lib/server/auth.ts";
-import { getSource } from "@/lib/server/catalog.ts";
+import { getSettings, getSource } from "@/lib/server/catalog.ts";
 import { ApiError } from "@/lib/server/db.ts";
 import { guard } from "@/lib/server/http.ts";
 import { presign } from "@/lib/server/r2.ts";
@@ -13,6 +13,7 @@ export const maxDuration = 60;
 const CHUNK = 3 * 1024 * 1024;
 
 async function allowed(): Promise<boolean> {
+  if ((await getSettings()).openAccess === "1") return true; // phase d'essai, réglée dans l'administration
   if (await currentUser("admin")) return true;
   const u = await currentUser();
   return Boolean(u && (await subscriptionEnd(u.id)));

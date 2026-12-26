@@ -119,7 +119,7 @@ export const POST = (req: Request, { params }: Ctx) => guard(async () => {
     case "playlist-delete": await query("delete from playlists where id=$1 and user_id is null", [uid(b.id)]); break;
     case "notify": await query("insert into notifications (id,user_id,title,body,link) values ($1,null,$2,$3,$4)", [uuid(), str(b.title, 120), str(b.body, 600), safeUrl(b.link)]); break;
     case "settings-save": {
-      const s = { price: String(int(b.price, 100000)), supportEmail: email(b.supportEmail), waveQr: safeUrl(b.waveQr) ?? "", wavePhone: opt(b.wavePhone, 30) ?? "", dailyAudio: opt(b.dailyAudio, 12) ?? "", dailyVideo: opt(b.dailyVideo, 12) ?? "" };
+      const s = { price: String(int(b.price, 100000)), supportEmail: email(b.supportEmail), waveQr: safeUrl(b.waveQr) ?? "", wavePhone: opt(b.wavePhone, 30) ?? "", dailyAudio: opt(b.dailyAudio, 12) ?? "", dailyVideo: opt(b.dailyVideo, 12) ?? "", openAccess: b.openAccess ? "1" : "" };
       if (Number(s.price) < 1) throw new ApiError(400, "invalid_number");
       for (const [k, v] of Object.entries(s)) await query("insert into settings (key,value) values ($1,$2) on conflict (key) do update set value=excluded.value", [k, v]);
       break;

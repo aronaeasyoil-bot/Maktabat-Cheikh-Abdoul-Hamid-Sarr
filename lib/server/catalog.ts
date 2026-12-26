@@ -46,7 +46,7 @@ export async function getSource(id: string): Promise<(Source & { bytes: number; 
   return m && c.sources[id] ? { ...c.sources[id], bytes: m.bytes, mime: m.mime } : null;
 }
 
-export const DEFAULTS = { price: "500", supportEmail: "contact@maktabatchs.org", waveQr: "", wavePhone: "", dailyAudio: "", dailyVideo: "" };
+export const DEFAULTS = { price: "500", supportEmail: "contact@maktabatchs.org", waveQr: "", wavePhone: "", dailyAudio: "", dailyVideo: "", openAccess: "" };
 export type Settings = typeof DEFAULTS;
 export async function getSettings(): Promise<Settings> {
   if (!hasDatabase()) return { ...DEFAULTS };

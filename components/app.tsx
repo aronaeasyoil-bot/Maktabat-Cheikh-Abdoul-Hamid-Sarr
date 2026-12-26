@@ -6,7 +6,7 @@ import type { Me, Playlist } from "@/lib/server/me.ts";
 import { buildIndex, searchIndex } from "@/lib/search.ts";
 import type { Dict, Lang } from "@/lib/i18n.ts";
 
-export type Config = { price: number; pay: "wave" | "qr" | null; waveQr: string; wavePhone: string; mail: boolean; supportEmail: string; dailyAudio: string; dailyVideo: string; day: number };
+export type Config = { price: number; pay: "wave" | "qr" | null; waveQr: string; wavePhone: string; mail: boolean; supportEmail: string; dailyAudio: string; dailyVideo: string; open: boolean; day: number };
 type Local = Pick<Me, "favorites" | "progress" | "playlists">;
 const EMPTY: Local = { favorites: [], progress: [], playlists: [] };
 const KEY = "mk_library";
@@ -20,6 +20,7 @@ export async function call<T = any>(path: string, data: Record<string, unknown> 
   return j;
 }
 
+const subscribed = (me: Me) => Boolean(me.premiumUntil && new Date(me.premiumUntil) > new Date());
 function useAppValue(p: { catalog: Catalog; me: Me; lang: Lang; t: Dict; config: Config }) {
   const { catalog, t, config } = p;
   const [me, setMe] = useState(p.me);
@@ -100,7 +101,7 @@ function useAppValue(p: { catalog: Catalog; me: Me; lang: Lang; t: Dict; config:
   const signOut = useCallback(async () => { await call("auth/logout"); setMe((m) => ({ ...m, user: null, premiumUntil: null, favorites: [], progress: [], playlists: [], payments: [], notices: [] })); }, []);
 
   return {
-    ...p, ...maps, me, setMe, logged, premium: Boolean(me.premiumUntil && new Date(me.premiumUntil) > new Date()), config, favorites, progress, recent: lib.progress, favoriteIds: lib.favorites, playlists: lib.playlists,
+    ...p, ...maps, me, setMe, logged, premium: config.open || subscribed(me), subscribed: subscribed(me), config, favorites, progress, recent: lib.progress, favoriteIds: lib.favorites, playlists: lib.playlists,
     toggleFavorite, saveProgress, clearHistory, createPlaylist, setPlaylist, deletePlaylist, reload, signedIn, signOut, say, err, toast, call,
   };
 }

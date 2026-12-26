@@ -30,7 +30,7 @@ export default async function Layout({ children }: { children: React.ReactNode }
   const l = jar.get("mk_lang")?.value, lang = isLang(l) ? l : "fr";
   const config = {
     price: Number(s.price), pay: hasWaveApi() ? "wave" as const : s.waveQr || s.wavePhone ? "qr" as const : null, waveQr: s.waveQr, wavePhone: s.wavePhone, mail: hasMail(),
-    supportEmail: s.supportEmail, dailyAudio: s.dailyAudio, dailyVideo: s.dailyVideo, day: Math.floor(Date.now() / 86400_000),
+    supportEmail: s.supportEmail, dailyAudio: s.dailyAudio, dailyVideo: s.dailyVideo, open: s.openAccess === "1", day: Math.floor(Date.now() / 86400_000),
   };
   return (
     <html lang={lang} dir={lang === "ar" ? "rtl" : "ltr"} data-theme={await theme()} className={fonts} suppressHydrationWarning>
