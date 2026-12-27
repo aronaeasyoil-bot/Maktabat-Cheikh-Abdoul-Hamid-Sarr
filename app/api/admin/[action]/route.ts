@@ -1,7 +1,7 @@
-import { requireAdmin, uuid } from "@/lib/server/auth.ts";
+import { newToken, requireAdmin, sha, uuid } from "@/lib/server/auth.ts";
 import { getSettings, refreshCatalog } from "@/lib/server/catalog.ts";
 import { ApiError, db, query } from "@/lib/server/db.ts";
-import { body, email, guard, json, opt, safeUrl, sameOrigin, str } from "@/lib/server/http.ts";
+import { body, email, guard, json, opt, safeUrl, sameOrigin, siteUrl, str } from "@/lib/server/http.ts";
 import { hasMail } from "@/lib/server/mail.ts";
 import { activate, hasWaveApi } from "@/lib/server/pay.ts";
 import { hasR2 } from "@/lib/server/r2.ts";
@@ -39,9 +39,11 @@ export const GET = (_: Request, { params }: Ctx) => guard(async () => {
       collections: await query("select id,title,category,cover,sort,description,hidden from collections order by sort"),
       files: await query("select id,name,mime from files order by created_at desc limit 200"),
     });
-    case "users": return json({ users: await query(`select u.id,u.email,u.name,u.phone,u.role,u.disabled,u.created_at,
-      (select max(ends_at) from subscriptions s where s.user_id=u.id and not cancelled and ends_at>now()) as until from users u order by u.created_at desc limit 500`) });
-    case "payments": return json({ payments: await query(`select p.*,u.email,u.name from payments p join users u on u.id=p.user_id order by (p.status='pending') desc,p.created_at desc limit 500`) });
+    case "users": return json({ users: await query(`select u.id,u.email,u.name,u.first_name,u.last_name,u.phone,u.country,u.role,u.disabled,u.created_at,coalesce(p.n,0) as plays,p.last,
+      (select max(ends_at) from subscriptions s where s.user_id=u.id and not cancelled and ends_at>now()) as until
+      from users u left join (select user_id,count(*)::int as n,max(played_at) as last from plays where user_id is not null group by user_id) p on p.user_id=u.id order by u.created_at desc limit 10000`),
+      guests: (await query("select count(*)::int as n from plays where user_id is null"))[0].n });
+    case "payments": return json({ payments: await query(`select p.*,coalesce(u.phone,u.email) as email,u.name from payments p join users u on u.id=p.user_id order by (p.status='pending') desc,p.created_at desc limit 500`) });
     case "documents": return json({ documents: await query("select * from documents order by created_at desc") });
     case "playlists": return json({ playlists: await query(`select p.id,p.title,p.published,coalesce(json_agg(i.media_id order by i.sort) filter (where i.media_id is not null),'[]') as items
       from playlists p left join playlist_items i on i.playlist_id=p.id where p.user_id is null group by p.id order by p.updated_at desc`) });
@@ -118,6 +120,15 @@ export const POST = (req: Request, { params }: Ctx) => guard(async () => {
     }
     case "playlist-delete": await query("delete from playlists where id=$1 and user_id is null", [uid(b.id)]); break;
     case "notify": await query("insert into notifications (id,user_id,title,body,link) values ($1,null,$2,$3,$4)", [uuid(), str(b.title, 120), str(b.body, 600), safeUrl(b.link)]); break;
+    case "user-plays": return json({ plays: await query(`select m.title,c.title as folder,count(*)::int as n,max(p.played_at) as last from plays p join media m on m.id=p.media_id join collections c on c.id=m.collection_id
+      where p.user_id=$1 group by m.id,c.id order by last desc limit 100`, [uid(b.id)]) });
+    case "user-reset": { // sans e-mail ni SMS : l'administrateur transmet lui-même ce lien à usage unique
+      const [u] = await query<{ id: string }>("select id from users where id=$1 and role<>'admin' and not disabled", [uid(b.id)]);
+      if (!u) throw new ApiError(404, "not_found");
+      const token = newToken();
+      await query("insert into password_resets (token_hash,user_id,expires_at) values ($1,$2,now()+interval '1 hour')", [sha(token), u.id]);
+      return json({ url: `${siteUrl()}/reinitialiser#${token}` });
+    }
     case "settings-save": {
       const s = { price: String(int(b.price, 100000)), supportEmail: email(b.supportEmail), waveQr: safeUrl(b.waveQr) ?? "", wavePhone: opt(b.wavePhone, 30) ?? "", dailyAudio: opt(b.dailyAudio, 12) ?? "", dailyVideo: opt(b.dailyVideo, 12) ?? "", openAccess: b.openAccess ? "1" : "" };
       if (Number(s.price) < 1) throw new ApiError(400, "invalid_number");

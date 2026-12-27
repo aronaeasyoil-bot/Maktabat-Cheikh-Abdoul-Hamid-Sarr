@@ -3,7 +3,7 @@ import { createHash, randomBytes, randomUUID, scrypt, timingSafeEqual } from "no
 import { cookies, headers } from "next/headers";
 import { ApiError, hasDatabase, query } from "./db.ts";
 
-export type User = { id: string; email: string; name: string; phone: string | null; role: string; locale: string; created_at: string };
+export type User = { id: string; email: string | null; name: string; first_name: string | null; last_name: string | null; phone: string | null; country: string | null; role: string; locale: string; created_at: string };
 const DAY = 86400_000;
 export const COOKIE = { member: "mk_session", admin: "mk_admin" } as const;
 type Kind = keyof typeof COOKIE;
@@ -42,7 +42,7 @@ export async function currentUser(kind: Kind = "member"): Promise<User | null> {
   const token = (await cookies()).get(COOKIE[kind])?.value;
   if (!token || !hasDatabase()) return null;
   const [u] = await query<User>(
-    `select u.id,u.email,u.name,u.phone,u.role,u.locale,u.created_at from sessions s join users u on u.id=s.user_id
+    `select u.id,u.email,u.name,u.first_name,u.last_name,u.phone,u.country,u.role,u.locale,u.created_at from sessions s join users u on u.id=s.user_id
      where s.token_hash=$1 and s.kind=$2 and s.expires_at>now() and not u.disabled${kind === "admin" ? " and u.role='admin'" : ""}`, [sha(token), kind]);
   return u ?? null;
 }

@@ -1,6 +1,7 @@
 import { closeSession, hashPassword, limit, requireUser, sha, COOKIE, uuid, verifyPassword } from "@/lib/server/auth.ts";
 import { ApiError, db, query } from "@/lib/server/db.ts";
-import { body, guard, json, opt, password, str } from "@/lib/server/http.ts";
+import { body, guard, json, password, str } from "@/lib/server/http.ts";
+import { phoneOf } from "@/lib/server/phone.ts";
 import { publicConfig } from "@/lib/server/catalog.ts";
 import { getMe } from "@/lib/server/me.ts";
 import { cookies } from "next/headers";
@@ -64,14 +65,19 @@ export function POST(req: Request, { params }: { params: Promise<{ action: strin
         });
         break;
       }
-      case "profile":
-        await query("update users set name=$2,phone=$3,locale=$4 where id=$1", [u.id, str(b.name, 80, "invalid_name", 2), opt(b.phone, 30), ["fr", "ar", "en", "wo"].includes(b.locale) ? b.locale : u.locale]);
+      case "profile": {
+        const first = str(b.first, 60, "invalid_name", 2), last = str(b.last, 60, "invalid_name", 2);
+        if (!b.phone && !u.email) throw new ApiError(400, "invalid_phone"); // le numéro sert à se connecter
+        const p = b.phone ? phoneOf(b.phone, b.country) : { tel: null, country: null };
+        if (p.tel && (await query("select 1 from users where phone=$1 and id<>$2", [p.tel, u.id])).length) throw new ApiError(409, "phone_taken");
+        await query("update users set name=$2,first_name=$3,last_name=$4,phone=$5,country=$6 where id=$1", [u.id, `${first} ${last}`, first, last, p.tel, p.country]);
         break;
+      }
       case "password": {
         await limit("password", 8, 900, u.id);
         const [r] = await query<{ password_hash: string }>("select password_hash from users where id=$1", [u.id]);
         if (!(await verifyPassword(String(b.current ?? ""), r.password_hash))) throw new ApiError(401, "bad_credentials");
-        await query("update users set password_hash=$2 where id=$1", [u.id, await hashPassword(password(b.password))]);
+        await query("update users set password_hash=$2 where id=$1", [u.id, await hashPassword(password(b.password, u.role === "admin"))]);
         const t = (await cookies()).get(COOKIE.member)?.value ?? "";
         await query("delete from sessions where user_id=$1 and token_hash<>$2", [u.id, sha(t)]);
         break;

@@ -1,5 +1,6 @@
 "use client";
 import { PHOTO_IDS } from "@/lib/covers.ts";
+import { countryName, flag, showPhone } from "@/lib/countries.ts";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { DICTS } from "@/lib/i18n.ts";
@@ -10,7 +11,7 @@ type Row = Record<string, any>;
 const ERR: Record<string, string> = {
   bad_credentials: "E-mail ou mot de passe incorrect.", too_many_attempts: "Trop d'essais. Patientez 15 minutes.", admin_required: "Votre session a expiré. Rechargez la page.", database_unavailable: "La base de données n'est pas configurée.",
   invalid_url: "Le lien doit commencer par https:// ou /.", document_empty: "Ajoutez un texte ou un fichier PDF.", file_too_large: "Fichier trop lourd : 4 Mo maximum.", unsupported_file: "Formats acceptés : JPG, PNG, WebP et PDF.",
-  already_processed: "Ce paiement a déjà été traité.", invalid_email: "Vérifiez l'adresse e-mail.", invalid_number: "Vérifiez le nombre saisi.", own_account: "Vous ne pouvez pas désactiver votre propre compte.", sync_running: "Une synchronisation est déjà en cours.",
+  already_processed: "Ce paiement a déjà été traité.", invalid_email: "Vérifiez l'adresse e-mail.", invalid_number: "Vérifiez le nombre saisi.", weak_password: "Mot de passe trop court ou trop simple.", own_account: "Vous ne pouvez pas désactiver votre propre compte.", sync_running: "Une synchronisation est déjà en cours.",
 };
 async function api(path: string, data?: Row | FormData) {
   const r = await fetch(`/api/${path}`, data === undefined ? { cache: "no-store" } : data instanceof FormData ? { method: "POST", body: data } : { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(data) }).catch(() => null);
@@ -59,7 +60,7 @@ function Overview({ go }: { go: (k: string) => void }) {
   const max = Math.max(1, ...d.days.map((x: Row) => x.plays)), svc: [string, boolean, string][] = [["Paiement Wave automatique", d.services.wave, "Clé API et secret du webhook Wave"], ["Envoi d'e-mails", d.services.mail, "Clé Resend et adresse d'envoi"], ["Stockage privé des médias", d.services.storage, "Compte Cloudflare R2"], ["Dossier Google Drive", d.services.drive, "Identifiant du dossier"], ["Synchronisation quotidienne", d.services.cron, "Secret de la tâche planifiée"]];
   return <><h1>Vue d'ensemble</h1>
     {d.pending > 0 && <p className="inf">{d.pending} paiement{d.pending > 1 ? "s" : ""} à vérifier. <button className="bt s" onClick={() => go("payments")}>Vérifier</button></p>}
-    <div className="nums">{[["Membres", d.members], ["Abonnés actifs", d.subscribers], ["Écoutes, 7 jours", d.week], ["Écoutes au total", d.plays], ["Paiements vérifiés", `${d.revenue.toLocaleString("fr-FR")} F`], ["Contenus en ligne", d.ready], ["À convertir", d.convert], ["Absents du Drive", d.missing]].map(([k, v]) => <div key={k}><b>{v}</b><span>{k}</span></div>)}</div>
+    <div className="nums">{[["Inscrits", d.members], ["Abonnés actifs", d.subscribers], ["Écoutes, 7 jours", d.week], ["Écoutes au total", d.plays], ["Paiements vérifiés", `${d.revenue.toLocaleString("fr-FR")} F`], ["Contenus en ligne", d.ready], ["À convertir", d.convert], ["Absents du Drive", d.missing]].map(([k, v]) => <div key={k}><b>{v}</b><span>{k}</span></div>)}</div>
     <div className="two"><section className="pn"><h2>Écoutes par jour</h2><div className="chart" role="img" aria-label={d.days.map((x: Row) => `${x.day} : ${x.plays}`).join(", ")}>{d.days.map((x: Row) => <div key={x.day} title={`${x.day} : ${x.plays}`}>{x.plays || ""}<i style={{ height: `${(x.plays / max) * 90}px` }} />{x.day.slice(8)}</div>)}</div></section>
       <section className="pn"><h2>Les plus écoutés</h2>{d.top.length ? <table><tbody>{d.top.map((x: Row, i: number) => <tr key={i}><td>{x.title}</td><td>{x.plays}</td></tr>)}</tbody></table> : <p className="mut">Aucune écoute enregistrée.</p>}</section></div>
     <section className="pn"><h2>Services</h2><table><tbody>{svc.map(([n, on, need]) => <tr key={n}><td>{n}</td><td className="mut">{on ? "" : `Il manque : ${need}`}</td><td><span className={`tg ${on ? "ok" : "wa"}`}>{on ? "Actif" : "À configurer"}</span></td></tr>)}</tbody></table></section></>;
@@ -88,12 +89,27 @@ function Content() {
 }
 
 function Users() {
-  const { data, load, wait } = useData("users"), { busy, act, note } = useAct(load), [q, setQ] = useState(""), [cancel, setCancel] = useState<Row | null>(null);
+  const { data, load, wait } = useData("users"), { busy, act, note } = useAct(load), [q, setQ] = useState(""), [cancel, setCancel] = useState<Row | null>(null), [land, setLand] = useState(""), [n, setN] = useState(100);
+  const [seen, setSeen] = useState<{ u: Row; plays: Row[] } | null>(null), [link, setLink] = useState<{ u: Row; url: string } | null>(null), [copied, setCopied] = useState(false);
   if (!data) return wait;
-  const list = (data.users as Row[]).filter((u) => norm(`${u.name} ${u.email} ${u.phone ?? ""}`).includes(norm(q)));
-  return <><h1>Utilisateurs et abonnements</h1>{note}<section className="pn"><input type="search" placeholder="Nom, e-mail ou téléphone" aria-label="Rechercher" value={q} onChange={(e) => setQ(e.target.value)} />
-    <div className="tb"><table><thead><tr><th>Nom</th><th>E-mail</th><th>Inscription</th><th>Abonnement</th><th /></tr></thead><tbody>{list.map((u) => <tr key={u.id}><td>{u.name} {u.role === "admin" && <span className="tg">Admin</span>}{u.disabled && <span className="tg no">Désactivé</span>}</td><td>{u.email}<br /><span className="mut">{u.phone}</span></td><td>{date(u.created_at)}</td><td>{u.until ? <span className="tg ok">Jusqu'au {date(u.until)}</span> : <span className="mut">Aucun</span>}</td>
-      <td>{u.until && <button className="bt s" disabled={busy} onClick={() => setCancel(u)}>Arrêter l'abonnement</button>} {u.role !== "admin" && <button className="bt s" disabled={busy} onClick={() => act(() => api("admin/user-save", { id: u.id, disabled: !u.disabled }))}>{u.disabled ? "Réactiver" : "Désactiver"}</button>}</td></tr>)}</tbody></table></div>{!list.length && <p className="mut">Aucun utilisateur.</p>}</section>
+  const all = data.users as Row[], members = all.filter((u) => u.role === "member"), week = Date.now() - 7 * 86400_000, digits = q.replace(/\D/g, "").replace(/^0+/, "");
+  const lands = Object.entries(members.reduce<Record<string, number>>((a, u) => { if (u.country) a[u.country] = (a[u.country] ?? 0) + 1; return a; }, {})).sort((a, b) => b[1] - a[1]);
+  const list = all.filter((u) => (!land || u.country === land) && (norm(`${u.name} ${u.email ?? ""}`).includes(norm(q)) || (digits.length > 2 && (u.phone ?? "").includes(digits))));
+  const save = () => {
+    // Une cellule qui commence par = + - @ serait lue comme une formule par Excel.
+    const cell = (v: unknown) => { const s = String(v ?? ""); return `"${(/^[=+\-@\t]/.test(s) ? `'${s}` : s).replace(/"/g, '""')}"`; };
+    const rows = [["Prénom", "Nom", "Téléphone", "Pays", "E-mail", "Inscription", "Écoutes", "Dernière écoute"], ...list.map((u) => [u.first_name ?? u.name, u.last_name, u.phone && showPhone(u.phone, u.country), u.country && countryName(u.country, "fr"), u.email, date(u.created_at), u.plays, u.last && date(u.last, true)])];
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob(["\ufeff" + rows.map((r) => r.map(cell).join(";")).join("\r\n")], { type: "text/csv;charset=utf-8" }));
+    a.download = `maktabat-inscrits-${new Date().toISOString().slice(0, 10)}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  };
+  return <><h1>Inscrits et écoutes</h1>{note}
+    <div className="nums">{[["Inscrits", members.length], ["Nouveaux, 7 jours", members.filter((u) => +new Date(u.created_at) > week).length], ["Ont écouté, 7 jours", members.filter((u) => u.last && +new Date(u.last) > week).length], ["Écoutes sans compte", data.guests]].map(([k, v]) => <div key={k}><b>{v}</b><span>{k}</span></div>)}</div>
+    <section className="pn"><div className="find"><input type="search" placeholder="Nom ou téléphone" aria-label="Rechercher" value={q} onChange={(e) => setQ(e.target.value)} /><select aria-label="Pays" value={land} onChange={(e) => setLand(e.target.value)}><option value="">Tous les pays</option>{lands.map(([k, v]) => <option key={k} value={k}>{countryName(k, "fr")} ({v})</option>)}</select><button className="bt" onClick={save} disabled={!list.length}>Télécharger pour Excel</button></div>
+    <div className="tb"><table><thead><tr><th>Nom</th><th>Téléphone</th><th>Inscription</th><th>Écoutes</th><th>Abonnement</th><th /></tr></thead><tbody>{list.slice(0, n).map((u) => <tr key={u.id}><td>{u.name} {u.role === "admin" && <span className="tg">Admin</span>}{u.disabled && <span className="tg no">Désactivé</span>}</td><td>{u.phone ? <a href={`tel:${u.phone}`}>{showPhone(u.phone, u.country)}</a> : u.email}<br />{u.country && <span className="mut">{flag(u.country)} {countryName(u.country, "fr")}</span>}</td><td>{date(u.created_at)}</td><td>{u.plays ? <button className="bt s" disabled={busy} onClick={() => act(async () => setSeen({ u, plays: (await api("admin/user-plays", { id: u.id })).plays }))}>{u.plays} écoute{u.plays > 1 ? "s" : ""}</button> : <span className="mut">Aucune</span>}{u.last && <><br /><span className="mut">{date(u.last, true)}</span></>}</td><td>{u.until ? <span className="tg ok">Jusqu'au {date(u.until)}</span> : <span className="mut">Aucun</span>}</td>
+      <td className="acts">{u.until && <button className="bt s" disabled={busy} onClick={() => setCancel(u)}>Arrêter l'abonnement</button>} {u.role !== "admin" && <button className="bt s" disabled={busy} onClick={() => act(() => api("admin/user-save", { id: u.id, disabled: !u.disabled }))}>{u.disabled ? "Réactiver" : "Désactiver"}</button>} {u.role !== "admin" && !u.disabled && <button className="bt s" disabled={busy} onClick={() => act(async () => { setCopied(false); setLink({ u, url: (await api("admin/user-reset", { id: u.id })).url }); })}>Mot de passe oublié</button>}</td></tr>)}</tbody></table></div>{!list.length && <p className="mut">Aucun inscrit.</p>}{list.length > n && <button className="bt" onClick={() => setN(n + 200)}>Afficher la suite</button>}</section>
+    {seen && <Modal title={`Écoutes de ${seen.u.name}`} onClose={() => setSeen(null)}><table><thead><tr><th>Contenu</th><th>Fois</th><th>Dernière écoute</th></tr></thead><tbody>{seen.plays.map((p, i) => <tr key={i}><td>{p.title}<br /><span className="mut">{p.folder}</span></td><td>{p.n}</td><td>{date(p.last, true)}</td></tr>)}</tbody></table></Modal>}
+    {link && <Modal title="Nouveau mot de passe" onClose={() => setLink(null)}><p>Envoyez ce lien à {link.u.name}, après avoir vérifié que la demande vient bien de cette personne. Il fonctionne une seule fois, pendant une heure.</p><input readOnly value={link.url} aria-label="Lien" onFocus={(e) => e.target.select()} /><button className="bt p" onClick={() => navigator.clipboard.writeText(link.url).then(() => setCopied(true), () => {})}>{copied ? "Copié" : "Copier le lien"}</button>{link.u.phone && <a className="bt" target="_blank" rel="noreferrer" href={`https://wa.me/${link.u.phone.slice(1)}?text=${encodeURIComponent(`Maktabat : choisissez votre nouveau mot de passe avec ce lien, valable une heure. ${link.url}`)}`}>Envoyer par WhatsApp</a>}</Modal>}
     {cancel && <Modal title="Arrêter l'abonnement" onClose={() => setCancel(null)}><p>{cancel.name} perdra l'accès premium immédiatement.</p><button className="bt p" disabled={busy} onClick={() => act(() => api("admin/subscription-cancel", { user: cancel.id })).then(() => setCancel(null))}>Arrêter l'abonnement</button></Modal>}</>;
 }
 function Payments() {
@@ -138,7 +154,7 @@ function Settings() {
     <section className="pn"><h2>Notifier tous les membres</h2><form onSubmit={(e) => { const f = e.currentTarget, v = fields(e); setOk(""); b.act(() => api("admin/notify", v)).then((x) => { if (x) { setOk("Notification envoyée."); f.reset(); } }); }}><label>Titre<input name="title" required maxLength={120} /></label><label>Message<textarea name="body" rows={3} required maxLength={600} /></label><label>Lien (facultatif)<input name="link" placeholder="/collections/…" /></label>{b.note}<button className="bt p" disabled={b.busy}>Envoyer la notification</button></form></section></>;
 }
 
-const TABS: [string, string][] = [["overview", "Vue d'ensemble"], ["content", "Contenus"], ["playlists", "Playlists"], ["documents", "Livres et articles"], ["users", "Utilisateurs"], ["payments", "Paiements"], ["sync", "Google Drive"], ["settings", "Réglages"]];
+const TABS: [string, string][] = [["overview", "Vue d'ensemble"], ["content", "Contenus"], ["playlists", "Playlists"], ["documents", "Livres et articles"], ["users", "Inscrits"], ["payments", "Paiements"], ["sync", "Google Drive"], ["settings", "Réglages"]];
 export function Admin({ name }: { name: string }) {
   const [tab, setTab] = useState("overview"), router = useRouter();
   const View = { content: Content, playlists: Playlists, documents: Docs, users: Users, payments: Payments, sync: Sync, settings: Settings }[tab];

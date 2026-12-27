@@ -61,4 +61,12 @@ create table if not exists sync_runs (
   added int, updated int, missing int, remaining int, error text);
 alter table media add column if not exists part text not null default '';
 create table if not exists rate_limits (key text primary key, hits int not null, reset_at timestamptz not null);
+alter table users alter column email drop not null;
+alter table users add column if not exists first_name text;
+alter table users add column if not exists last_name text;
+alter table users add column if not exists country text;
+update users set phone=n.tel,country='SN' from (select distinct on (tel) id,tel from (select id,created_at,'+221' || right(regexp_replace(phone,'[^0-9]','','g'),9) as tel from users
+  where country is null and regexp_replace(phone,'[^0-9]','','g') ~ '^(00221|221)?7[05678][0-9]{7}$') x where not exists (select 1 from users o where o.phone=x.tel and o.id<>x.id) order by tel,created_at) n where users.id=n.id;
+create unique index if not exists users_phone on users(phone) where phone like '+%';
+create index if not exists plays_user on plays(user_id, played_at);
 `;

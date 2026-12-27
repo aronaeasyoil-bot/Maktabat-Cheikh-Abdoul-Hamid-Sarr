@@ -1,7 +1,8 @@
 "use client";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { COUNTRIES, countryName, dialOf, flag, FREQUENT, showPhone } from "@/lib/countries.ts";
 import type { PublicMedia } from "@/lib/server/catalog.ts";
 import { useApp } from "./app.tsx";
 import { Track } from "./ui.tsx";
@@ -11,6 +12,24 @@ import { Icon } from "./icons.tsx";
 export function Field({ label, hint, ...p }: { label: string; hint?: string } & React.InputHTMLAttributes<HTMLInputElement>) {
   return <label className="field"><span>{label}</span><input {...p} />{hint && <small>{hint}</small>}</label>;
 }
+/** Pays et numéro : la liste native du téléphone, avec tous les pays du monde. */
+export function PhoneField({ tel = "", country = "SN", required = true }: { tel?: string; country?: string | null; required?: boolean }) {
+  const { t, lang } = useApp(), [iso, setIso] = useState(country || "SN"), dial = dialOf(iso);
+  const all = useMemo(() => COUNTRIES.map((c) => ({ ...c, name: countryName(c.iso, lang) })).sort((a, b) => a.name.localeCompare(b.name, lang === "wo" ? "fr" : lang)), [lang]);
+  const opt = (c: (typeof all)[number]) => <option key={c.iso} value={c.iso}>{c.name} (+{c.dial}) {flag(c.iso)}</option>;
+  return (
+    <div className="field"><label htmlFor="tel">{t.phone}</label>
+      <div className="tel" dir="ltr">
+        <span className="dial"><i aria-hidden="true">{flag(iso)}</i><b aria-hidden="true">+{dial}</b><Icon name="down" size={16} />
+          <select name="country" aria-label={t.country} value={iso} onChange={(e) => setIso(e.target.value)}><optgroup label={t.frequent}>{FREQUENT.map((f) => opt(all.find((c) => c.iso === f)!))}</optgroup><optgroup label={t.allCountries}>{all.filter((c) => !FREQUENT.includes(c.iso)).map(opt)}</optgroup></select></span>
+        <input id="tel" name="phone" type="tel" inputMode="tel" autoComplete="tel-national" required={required} maxLength={30} defaultValue={tel.startsWith(`+${dial}`) ? showPhone(tel, iso).slice(dial.length + 2) : tel} placeholder={iso === "SN" ? "77 123 45 67" : ""} />
+      </div><small>{countryName(iso, lang)}</small></div>
+  );
+}
+const Names = ({ first, last }: { first?: string | null; last?: string | null }) => {
+  const { t } = useApp();
+  return <div className="pair"><Field label={t.firstName} name="first" autoComplete="given-name" required minLength={2} maxLength={60} defaultValue={first ?? ""} /><Field label={t.lastName} name="last" autoComplete="family-name" required minLength={2} maxLength={60} defaultValue={last ?? ""} /></div>;
+};
 /** Envoi d'un formulaire avec état d'attente et message d'erreur. */
 export function useSend() {
   const { err } = useApp(), [busy, setBusy] = useState(false), [error, setError] = useState("");
@@ -21,7 +40,7 @@ const values = (e: React.FormEvent<HTMLFormElement>) => { e.preventDefault(); re
 
 export function AuthForm({ mode }: { mode: "login" | "signup" | "forgot" | "reset" }) {
   const app = useApp(), { t, call, lang } = app, { busy, send, note } = useSend(), router = useRouter(), sp = useSearchParams();
-  const [done, setDone] = useState("");
+  const [done, setDone] = useState(""), [mail, setMail] = useState(false);
   const raw = sp.get("suite") ?? "/profil", next = /^\/(?![\/\\])/.test(raw) ? raw : "/profil", keep = sp.get("suite") ? `?suite=${encodeURIComponent(next)}` : "";
   const title = { login: t.signIn, signup: t.signUp, forgot: t.forgot, reset: t.newPassword }[mode];
   const submit = async (e: React.FormEvent<HTMLFormElement>) => {
@@ -33,13 +52,16 @@ export function AuthForm({ mode }: { mode: "login" | "signup" | "forgot" | "rese
   return (
     <div className="page auth"><h1>{title}</h1>{mode === "signup" && <p className="muted">{t.signupText}</p>}
       {!app.me.accounts ? <><p className="notice">{t.accountsSoon}</p><Link className="btn ghost" href="/">{t.home}</Link></>
+        : mode === "forgot" && !app.config.mail ? <><p className="notice">{t.forgotText}</p><a className="btn" href={`mailto:${app.config.supportEmail}?subject=${encodeURIComponent(t.forgot)}`}>{t.contact}</a><Link className="link" href="/connexion">{t.signIn}</Link></>
         : done ? <><p className="notice" role="status">{done}</p><Link className="btn" href="/connexion">{t.signIn}</Link></>
         : <form onSubmit={submit}>
-          {mode === "signup" && <><Field label={t.name} name="name" autoComplete="name" required maxLength={80} /><Field label={t.phone} name="phone" type="tel" autoComplete="tel" maxLength={30} /></>}
-          {mode !== "reset" && <Field label={t.email} name="email" type="email" autoComplete="email" required dir="ltr" />}
-          {mode !== "forgot" && <Field label={mode === "reset" ? t.newPassword : t.password} name="password" type="password" autoComplete={mode === "login" ? "current-password" : "new-password"} minLength={mode === "login" ? undefined : 10} required hint={mode === "login" ? undefined : t.pwHint} dir="ltr" />}
+          {mode === "signup" && <Names />}
+          {(mode === "signup" || (mode === "login" && !mail)) && <PhoneField />}
+          {(mode === "forgot" || (mode === "login" && mail)) && <Field label={t.email} name="email" type="email" autoComplete="email" required dir="ltr" />}
+          {mode !== "forgot" && <Field label={mode === "reset" ? t.newPassword : t.password} name="password" type="password" autoComplete={mode === "login" ? "current-password" : "new-password"} minLength={mode === "login" ? undefined : 6} required hint={mode === "login" ? undefined : t.pwHint} dir="ltr" />}
+          {mode === "signup" && <p className="muted small">{t.privacy}</p>}
           {note}<button className="btn wide" disabled={busy}>{busy ? <span className="spin" /> : mode === "forgot" ? t.sendLink : mode === "reset" ? t.save : title}</button>
-          {mode === "login" && <><Link className="link" href="/mot-de-passe-oublie">{t.forgot}</Link><p className="muted">{t.noAccount} <Link className="link" href={`/inscription${keep}`}>{t.signUp}</Link></p></>}
+          {mode === "login" && <><button type="button" className="link" onClick={() => setMail(!mail)}>{mail ? t.byPhone : t.byEmail}</button><Link className="link" href="/mot-de-passe-oublie">{t.forgot}</Link><p className="muted">{t.noAccount} <Link className="link" href={`/inscription${keep}`}>{t.signUp}</Link></p></>}
           {mode === "signup" && <p className="muted">{t.hasAccount} <Link className="link" href={`/connexion${keep}`}>{t.signIn}</Link></p>}
         </form>}
     </div>
@@ -63,7 +85,7 @@ export function Profile() {
   const status = (s: string) => (s === "paid" ? t.paid : s === "pending" ? t.pending : t.rejected);
   return (
     <div className="page profile"><h1>{me.user?.name ?? t.profile}</h1>
-      {!app.ready ? <p className="muted"><span className="spin" /></p> : me.user ? <p className="muted">{me.user.email}</p> : <section className="box"><p>{me.accounts ? t.signupText : t.accountsSoon}</p>{me.accounts && <div className="cta"><Link className="btn" href="/inscription">{t.signUp}</Link><Link className="btn ghost" href="/connexion">{t.signIn}</Link></div>}</section>}
+      {!app.ready ? <p className="muted"><span className="spin" /></p> : me.user ? <p className="muted" dir="ltr">{me.user.phone ? showPhone(me.user.phone, me.user.country) : me.user.email}</p> : <section className="box"><p>{me.accounts ? t.signupText : t.accountsSoon}</p>{me.accounts && <div className="cta"><Link className="btn" href="/inscription">{t.signUp}</Link><Link className="btn ghost" href="/connexion">{t.signIn}</Link></div>}</section>}
       <section className="box between"><div><h2>{t.subscription}</h2><p>{app.subscribed ? `${t.activeUntil} ${day(me.premiumUntil!, lang)}` : app.config.open ? t.trial : t.inactive}</p></div><Link className={app.premium ? "btn ghost" : "btn"} href="/abonnement">{app.premium ? t.more : t.subscribe}</Link></section>
       {me.user && <section className="box"><div className="between"><h2>{t.notifications}</h2>{unread && <button className="link" onClick={async () => { app.setMe((m) => ({ ...m, notices: m.notices.map((n) => ({ ...n, read: true })) })); call("me/notices-read").catch(() => {}); }}>{t.read}</button>}</div>
         {me.notices.length ? <ul className="notices">{me.notices.map((n) => <li key={n.id} className={n.read ? "" : "new"}><b dir="auto">{n.title}</b><p dir="auto">{n.body}</p><small>{day(n.created_at, lang)}{n.link && <> · <a className="link" href={n.link}>{t.discover}</a></>}</small></li>)}</ul> : <p className="muted">{t.noticesEmpty}</p>}</section>}
@@ -73,8 +95,8 @@ export function Profile() {
       <section className="box"><h2>{t.settings}</h2><div className="between"><span>{t.theme}</span><ThemeToggle /></div><div className="between"><span>{t.language}</span><LangSelect /></div>
         {install && <button className="btn ghost" onClick={() => install.prompt()}>{t.install}</button>}{ios && <p className="muted"><b>{t.install}.</b> {t.installIos}</p>}</section>
       {me.user && <>
-        <section className="box"><h2>{t.account}</h2><form onSubmit={async (e) => { const v = values(e); if (await prof.send(() => call("me/profile", v))) { app.say(t.saved); app.reload(); } }}><Field label={t.name} name="name" defaultValue={me.user.name} required maxLength={80} autoComplete="name" /><Field label={t.phone} name="phone" type="tel" defaultValue={me.user.phone ?? ""} maxLength={30} autoComplete="tel" />{prof.note}<button className="btn ghost" disabled={prof.busy}>{t.save}</button></form></section>
-        <section className="box"><h2>{t.password}</h2><form onSubmit={async (e) => { const f = e.currentTarget, v = values(e); if (await pw.send(() => call("me/password", v))) { app.say(t.saved); f.reset(); } }}><Field label={t.currentPassword} name="current" type="password" autoComplete="current-password" required /><Field label={t.newPassword} name="password" type="password" autoComplete="new-password" minLength={10} hint={t.pwHint} required />{pw.note}<button className="btn ghost" disabled={pw.busy}>{t.save}</button></form></section>
+        <section className="box"><h2>{t.account}</h2><form onSubmit={async (e) => { const v = values(e); if (await prof.send(() => call("me/profile", v))) { app.say(t.saved); app.reload(); } }}><Names first={me.user.first_name ?? me.user.name.split(" ")[0]} last={me.user.last_name ?? me.user.name.split(" ").slice(1).join(" ")} /><PhoneField tel={me.user.phone ?? ""} country={me.user.country} required={!me.user.email} />{prof.note}<button className="btn ghost" disabled={prof.busy}>{t.save}</button></form></section>
+        <section className="box"><h2>{t.password}</h2><form onSubmit={async (e) => { const f = e.currentTarget, v = values(e); if (await pw.send(() => call("me/password", v))) { app.say(t.saved); f.reset(); } }}><Field label={t.currentPassword} name="current" type="password" autoComplete="current-password" required /><Field label={t.newPassword} name="password" type="password" autoComplete="new-password" minLength={6} hint={t.pwHint} required />{pw.note}<button className="btn ghost" disabled={pw.busy}>{t.save}</button></form></section>
         <button className="btn ghost" onClick={async () => { await app.signOut().catch((e) => app.say(app.err(e))); router.push("/"); }}>{t.logout}</button></>}
     </div>
   );

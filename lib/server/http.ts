@@ -35,8 +35,10 @@ export function email(v: unknown) {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s)) throw new ApiError(400, "invalid_email");
   return s;
 }
-export function password(v: unknown) {
-  if (typeof v !== "string" || v.length < 10 || v.length > 200) throw new ApiError(400, "weak_password");
+/** 6 caractères pour un auditeur (essais limités par numéro), 10 pour un administrateur. */
+export function password(v: unknown, admin = false) {
+  if (typeof v !== "string" || v.length < (admin ? 10 : 6) || v.length > 200) throw new ApiError(400, "weak_password");
+  if (/^(.)\1+$/.test(v) || "01234567890123456789".includes(v) || "98765432109876543210".includes(v)) throw new ApiError(400, "weak_password");
   return v;
 }
 /** Adresse publique : fixée par SITE_URL, sinon celle du déploiement. */

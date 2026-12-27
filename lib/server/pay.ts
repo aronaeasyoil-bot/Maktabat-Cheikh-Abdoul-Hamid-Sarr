@@ -36,7 +36,7 @@ export async function activate(paymentId: string, by: string | null, tx?: string
     const [p] = await q<{ user_id: string }>(
       "update payments set status='paid',verified_at=now(),verified_by=$2,reference=coalesce($3,reference) where id=$1 and status='pending' returning user_id", [paymentId, by, tx ?? null]);
     if (!p) return null;
-    const [u] = await q<{ email: string }>("select email from users where id=$1 for update", [p.user_id]);
+    const [u] = await q<{ email: string | null }>("select email from users where id=$1 for update", [p.user_id]);
     const [s] = await q<{ ends_at: Date | string }>(
       `with b as (select greatest(now(), coalesce((select max(ends_at) from subscriptions where user_id=$2 and not cancelled), now())) as d)
        insert into subscriptions (id,user_id,payment_id,starts_at,ends_at) select $1,$2,$3,case when d<=now() then now() else d end,d+interval '1 month' from b returning ends_at`,
@@ -45,7 +45,7 @@ export async function activate(paymentId: string, by: string | null, tx?: string
     await q("insert into notifications (id,user_id,title,body,link) values ($1,$2,$3,$4,$5)", [uuid(), p.user_id, "Abonnement activé", `Votre paiement est vérifié. Accès complet jusqu'au ${until}.`, "/abonnement"]);
     return { email: u.email, until };
   });
-  if (done) await sendMail(done.email, "Abonnement Maktabat activé", "Merci, votre abonnement est actif", `Vous avez accès à tous les audios et vidéos jusqu'au ${done.until}.`);
+  if (done?.email) await sendMail(done.email, "Abonnement Maktabat activé", "Merci, votre abonnement est actif", `Vous avez accès à tous les audios et vidéos jusqu'au ${done.until}.`);
   return Boolean(done);
 }
 

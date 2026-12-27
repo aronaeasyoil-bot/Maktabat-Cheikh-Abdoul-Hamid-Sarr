@@ -1,10 +1,11 @@
 import { closeSession, hashPassword, limit, newToken, openSession, sha, uuid, verifyPassword } from "@/lib/server/auth.ts";
 import { ApiError, db, query } from "@/lib/server/db.ts";
-import { body, email, guard, json, opt, password, siteUrl, str } from "@/lib/server/http.ts";
+import { body, email, guard, json, password, siteUrl, str } from "@/lib/server/http.ts";
+import { phoneOf } from "@/lib/server/phone.ts";
 import { hasMail, sendMail } from "@/lib/server/mail.ts";
 
 type Found = { id: string; name: string; password_hash: string; role: string; disabled: boolean };
-const find = async (mail: string) => (await query<Found>("select id,name,password_hash,role,disabled from users where email=$1", [mail]))[0];
+const find = async (key: string) => (await query<Found>(`select id,name,password_hash,role,disabled from users where ${key.startsWith("+") ? "phone" : "email"}=$1`, [key]))[0];
 
 export function POST(req: Request, { params }: { params: Promise<{ action: string }> }) {
   return guard(async () => {
@@ -17,17 +18,16 @@ export function POST(req: Request, { params }: { params: Promise<{ action: strin
     // Plafonds par adresse IP larges : les opérateurs mobiles partagent une IP entre de nombreux clients.
     if (action === "signup") {
       await limit("signup", 60, 3600);
-      const mail = email(b.email), name = str(b.name, 80, "invalid_name", 2), phone = opt(b.phone, 30), hash = await hashPassword(password(b.password));
+      const first = str(b.first, 60, "invalid_name", 2), last = str(b.last, 60, "invalid_name", 2), { tel, country } = phoneOf(b.phone, b.country), hash = await hashPassword(password(b.password));
       const id = uuid();
-      const [row] = await query("insert into users (id,email,name,phone,password_hash,locale) values ($1,$2,$3,$4,$5,$6) on conflict (email) do nothing returning id",
-        [id, mail, name, phone, hash, ["fr", "ar", "en", "wo"].includes(b.locale) ? b.locale : "fr"]);
-      if (!row) throw new ApiError(409, "email_taken");
+      const [row] = await query("insert into users (id,name,first_name,last_name,phone,country,password_hash,locale) values ($1,$2,$3,$4,$5,$6,$7,$8) on conflict do nothing returning id",
+        [id, `${first} ${last}`, first, last, tel, country, hash, ["fr", "ar", "en", "wo"].includes(b.locale) ? b.locale : "fr"]);
+      if (!row) throw new ApiError(409, "phone_taken");
       await openSession(id, "member");
-      const sent = await sendMail(mail, "Bienvenue sur Maktabat", `Bienvenue ${name}`, "Votre compte est créé. Vous pouvez retrouver vos favoris, vos playlists et reprendre vos écoutes sur tous vos appareils.", { label: "Ouvrir Maktabat", url: siteUrl() });
-      return json({ ok: true, welcomeMail: sent });
+      return json({ ok: true });
     }
     if (action === "login" || action === "admin-login") {
-      const mail = email(b.email);
+      const mail = action === "login" && b.phone ? phoneOf(b.phone, b.country).tel : email(b.email);
       await limit(action, 150, 900);
       await limit(action, 8, 900, mail);
       const u = await find(mail);
@@ -55,6 +55,8 @@ export function POST(req: Request, { params }: { params: Promise<{ action: strin
       await (await db()).tx(async (q) => {
         const [r] = await q<{ user_id: string }>("update password_resets set used_at=now() where token_hash=$1 and used_at is null and expires_at>now() returning user_id", [sha(token)]);
         if (!r) throw new ApiError(400, "invalid_token");
+        const [u] = await q<{ role: string }>("select role from users where id=$1", [r.user_id]);
+        password(b.password, u.role === "admin");
         await q("update users set password_hash=$2 where id=$1", [r.user_id, hash]);
         await q("delete from sessions where user_id=$1", [r.user_id]);
       });
