@@ -11,6 +11,7 @@ export async function generateMetadata({ params }: P) {
   const f = await find(params);
   return f ? { title: f.m.title, description: f.m.description ?? `${f.m.title}, ${f.c.title}. À écouter sur la Maktabat Cheikh Abdoul Hamid Sarr.`, alternates: { canonical: `/ecouter/${f.m.id}` }, openGraph: { title: f.m.title, images: [f.m.cover] } } : {};
 }
+export const generateStaticParams = async () => [];
 export default async function Page({ params }: P) {
   const f = await find(params);
   if (!f) notFound();

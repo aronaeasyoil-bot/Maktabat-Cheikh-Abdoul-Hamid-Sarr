@@ -12,7 +12,7 @@ export default {
   serverExternalPackages: ["@electric-sql/pglite", "pg"],
   outputFileTracingIncludes: { "/*": ["server/catalog.json"], "/api/stream/[[]id[]]": ["assets/videos/*.mp4"] },
   outputFileTracingExcludes: { "/*": ["node_modules/@electric-sql/**", "WhatsApp*", "*.jpeg"] },
-  images: { formats: ["image/avif", "image/webp"], qualities: [75, 85], minimumCacheTTL: 2678400 },
+  images: { formats: ["image/webp"], qualities: [75, 85], minimumCacheTTL: 2678400 },
   async headers() {
     return [
       { source: "/(.*)", headers: [

@@ -1,6 +1,7 @@
 import "server-only";
 import { buildCatalog, extOf, isMedia, type Probed } from "../catalog-build.ts";
 import { crawl, driveSize, pool, probeDrive } from "../drive.ts";
+import { organize } from "../folders.ts";
 import { refreshCatalog } from "./catalog.ts";
 import { ApiError, db, insertMedia, query } from "./db.ts";
 
@@ -29,6 +30,7 @@ export async function syncDrive(budgetMs = 40_000) {
     const ready = fresh.filter((f) => probes[f.id]);
     const sizes = new Set(known.map((k) => Number(k.bytes))); // même taille à l'octet près : copie d'un média déjà présent
     const cat = buildCatalog(ready.filter((f) => !sizes.has(probes[f.id].bytes ?? 0)), probes, () => new Date().toISOString().slice(0, 10));
+    cat.collections = organize(cat.collections, cat.media).collections;
     const here = new Set(files.map((f) => f.id));
     // Une lecture anormalement courte ne doit pas masquer le catalogue.
     const trusted = files.length > driveIds.size / 2;

@@ -4,6 +4,8 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { SCHEMA } from "./schema.ts";
 import { unseal } from "./seal.ts";
+import { createHash } from "node:crypto";
+import { organize } from "../folders.ts";
 import type { Collection, Media, Source } from "../catalog-build.ts";
 
 type Row = Record<string, any>;
@@ -44,10 +46,15 @@ async function connect(): Promise<Db> {
         } catch (e) { await c.query("rollback").catch(() => {}); throw e; } finally { c.release(); }
       },
     };
-    await out.tx(async (q) => {
+    // Tables déjà à jour : une seule petite lecture au démarrage du serveur.
+    const version = createHash("sha256").update(SCHEMA).digest("hex").slice(0, 16);
+    const known = await out.query("select value from settings where key='schema'").catch(() => []);
+    if (known[0]?.value !== version) await out.tx(async (q) => {
       await q("select pg_advisory_xact_lock(7412026)");
       for (const s of SCHEMA.split(";").map((x) => x.trim()).filter(Boolean)) await q(s);
       await seed(q);
+      await regroup(q);
+      await q("insert into settings (key,value) values ('schema',$1) on conflict (key) do update set value=excluded.value", [version]);
     });
   } else {
     const { PGlite } = await import("@electric-sql/pglite");
@@ -60,7 +67,7 @@ async function connect(): Promise<Db> {
       query: async (sql, params) => (await lite.query(sql, params as any[])).rows as any,
       tx: (fn) => lite.transaction(async (t) => fn(async (sql, params) => (await t.query(sql, params as any[])).rows as any)) as any,
     };
-    await out.tx(seed);
+    await out.tx(async (q) => { await seed(q); await regroup(q); });
   }
   return out;
 }
@@ -68,7 +75,23 @@ async function connect(): Promise<Db> {
 export async function bundledCatalog(): Promise<{ collections: Collection[]; media: Media[]; sources: Record<string, Source>; skipped: string[] }> {
   const raw = JSON.parse(await readFile(path.join(process.cwd(), "server", "catalog.json"), "utf8"));
   const open = (s: string, empty: string) => JSON.parse(process.env.CATALOG_KEY ? unseal(s) : empty);
-  return { ...raw, sources: open(raw.sources, "{}"), skipped: open(raw.skipped, "[]") };
+  return { ...raw, ...organize(raw.collections, raw.media), sources: open(raw.sources, "{}"), skipped: open(raw.skipped, "[]") };
+}
+
+/** Une seule fois : range un catalogue déjà en base dans les grands dossiers. Aucun média n'est supprimé. */
+async function regroup(q: Query) {
+  if ((await q("select 1 from settings where key='folders'")).length) return;
+  const old = await q<Collection>('select id,title,category,cover,sort as "order" from collections order by sort');
+  const rows = await q<{ id: string; title: string; collection: string; category: Media["category"]; part: string }>("select id,title,collection_id as collection,category,part from media order by collection_id,sort");
+  if (!rows.some((m) => m.part)) {
+    const { collections, media } = organize(old, rows);
+    await q(`insert into collections (id,title,category,cover,sort) select id,title,category,cover,"order" from jsonb_to_recordset($1::jsonb) as c(id text,title text,category text,cover text,"order" int)
+      on conflict (id) do update set title=excluded.title,category=excluded.category`, [JSON.stringify(collections)]);
+    await q(`update media m set collection_id=x.collection,category=x.category,part=x.part from jsonb_to_recordset($1::jsonb) as x(id text,collection text,category text,part text) where m.id=x.id`, [JSON.stringify(media)]);
+    const kept = new Set(collections.map((c) => c.id));
+    await q("delete from collections c where id=any($1::text[]) and not exists (select 1 from media where collection_id=c.id)", [old.map((c) => c.id).filter((id) => !kept.has(id))]);
+  }
+  await q("insert into settings (key,value) values ('folders','1') on conflict (key) do nothing");
 }
 
 /** Premier démarrage : la base reçoit le catalogue déjà analysé. */
@@ -86,9 +109,9 @@ async function seed(q: Query) {
 }
 
 export async function insertMedia(q: Query, media: Media[], sources: Record<string, Source>) {
-  await q(`insert into media (id,kind,title,collection_id,category,sort,duration,bytes,mime,ext,cover,status,added_at,source)
-    select id,kind,title,collection,category,"order",duration,bytes,mime,ext,cover,status,"addedAt",source
-    from jsonb_to_recordset($1::jsonb) as m(id text,kind text,title text,collection text,category text,"order" int,duration int,bytes bigint,
+  await q(`insert into media (id,kind,title,collection_id,part,category,sort,duration,bytes,mime,ext,cover,status,added_at,source)
+    select id,kind,title,collection,coalesce(part,''),category,"order",duration,bytes,mime,ext,cover,status,"addedAt",source
+    from jsonb_to_recordset($1::jsonb) as m(id text,kind text,title text,collection text,part text,category text,"order" int,duration int,bytes bigint,
       mime text,ext text,cover text,status text,"addedAt" date,source jsonb) on conflict (id) do nothing`,
     [JSON.stringify(media.map((m) => ({ ...m, source: sources[m.id] })))]);
 }

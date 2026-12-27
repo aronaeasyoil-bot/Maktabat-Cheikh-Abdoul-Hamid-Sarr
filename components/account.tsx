@@ -63,7 +63,7 @@ export function Profile() {
   const status = (s: string) => (s === "paid" ? t.paid : s === "pending" ? t.pending : t.rejected);
   return (
     <div className="page profile"><h1>{me.user?.name ?? t.profile}</h1>
-      {me.user ? <p className="muted">{me.user.email}</p> : <section className="box"><p>{me.accounts ? t.signupText : t.accountsSoon}</p>{me.accounts && <div className="cta"><Link className="btn" href="/inscription">{t.signUp}</Link><Link className="btn ghost" href="/connexion">{t.signIn}</Link></div>}</section>}
+      {!app.ready ? <p className="muted"><span className="spin" /></p> : me.user ? <p className="muted">{me.user.email}</p> : <section className="box"><p>{me.accounts ? t.signupText : t.accountsSoon}</p>{me.accounts && <div className="cta"><Link className="btn" href="/inscription">{t.signUp}</Link><Link className="btn ghost" href="/connexion">{t.signIn}</Link></div>}</section>}
       <section className="box between"><div><h2>{t.subscription}</h2><p>{app.subscribed ? `${t.activeUntil} ${day(me.premiumUntil!, lang)}` : app.config.open ? t.trial : t.inactive}</p></div><Link className={app.premium ? "btn ghost" : "btn"} href="/abonnement">{app.premium ? t.more : t.subscribe}</Link></section>
       {me.user && <section className="box"><div className="between"><h2>{t.notifications}</h2>{unread && <button className="link" onClick={async () => { app.setMe((m) => ({ ...m, notices: m.notices.map((n) => ({ ...n, read: true })) })); call("me/notices-read").catch(() => {}); }}>{t.read}</button>}</div>
         {me.notices.length ? <ul className="notices">{me.notices.map((n) => <li key={n.id} className={n.read ? "" : "new"}><b dir="auto">{n.title}</b><p dir="auto">{n.body}</p><small>{day(n.created_at, lang)}{n.link && <> · <a className="link" href={n.link}>{t.discover}</a></>}</small></li>)}</ul> : <p className="muted">{t.noticesEmpty}</p>}</section>}
@@ -101,7 +101,7 @@ export function Subscribe() {
         {config.open && <p className="notice">{t.trial}</p>}
         {app.subscribed && <p className="ok"><Icon name="check" size={20} /> {t.activeUntil} {day(me.premiumUntil!, lang)}</p>}
         {state === "checking" && <p role="status"><span className="spin" /> {t.payChecking}</p>}{state === "paid" && <p className="notice" role="status">{t.payDone}</p>}{state === "failed" && !app.subscribed && <p className="alert" role="alert">{t.payFailed}</p>}
-        {!config.pay ? <p className="notice">{t.payClosed}</p>
+        {!app.ready ? <p><span className="spin" /></p> : !config.pay ? <p className="notice">{t.payClosed}</p>
           : !app.logged ? <><p>{t.needLogin}</p><Link className="btn wide" href="/inscription?suite=/abonnement">{t.signUp}</Link><Link className="btn ghost wide" href="/connexion?suite=/abonnement">{t.signIn}</Link></>
           : config.pay === "wave" ? <><button className="btn wide" disabled={busy || state === "checking"} onClick={() => send(async () => { const r = await call<{ url: string }>("pay/checkout"); location.href = r.url; })}>{busy ? <span className="spin" /> : t.payWave}</button><p className="muted">{t.payOpen}</p></>
           : state === "sent" ? <p className="notice" role="status">{t.refSent}</p>

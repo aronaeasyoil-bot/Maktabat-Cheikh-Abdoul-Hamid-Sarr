@@ -1,10 +1,10 @@
 "use client";
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Catalog, PublicMedia } from "@/lib/server/catalog.ts";
 import type { Collection } from "@/lib/catalog-build.ts";
 import type { Me, Playlist } from "@/lib/server/me.ts";
 import { buildIndex, searchIndex } from "@/lib/search.ts";
-import type { Dict, Lang } from "@/lib/i18n.ts";
+import { DICTS, isLang, type Dict, type Lang } from "@/lib/i18n.ts";
 
 export type Config = { price: number; pay: "wave" | "qr" | null; waveQr: string; wavePhone: string; mail: boolean; supportEmail: string; dailyAudio: string; dailyVideo: string; open: boolean; day: number };
 type Local = Pick<Me, "favorites" | "progress" | "playlists">;
@@ -21,9 +21,21 @@ export async function call<T = any>(path: string, data: Record<string, unknown> 
 }
 
 const subscribed = (me: Me) => Boolean(me.premiumUntil && new Date(me.premiumUntil) > new Date());
-function useAppValue(p: { catalog: Catalog; me: Me; lang: Lang; t: Dict; config: Config }) {
-  const { catalog, t, config } = p;
-  const [me, setMe] = useState(p.me);
+const useEarly = typeof window === "undefined" ? useEffect : useLayoutEffect;
+function useAppValue(p: { catalog: Catalog; accounts: boolean; config: Config }) {
+  const { catalog } = p;
+  const [me, setMe] = useState<Me>({ accounts: p.accounts, user: null, premiumUntil: null, favorites: [], progress: [], playlists: [], payments: [], notices: [] });
+  const [config, setConfig] = useState(p.config);
+  const [ready, setReady] = useState(false);
+  const [lang, setLang] = useState<Lang>("fr");
+  const t = DICTS[lang];
+  // La page arrive en français, déjà prête ; la langue choisie est appliquée avant de la montrer.
+  useEarly(() => {
+    const l = document.cookie.match(/mk_lang=(\w+)/)?.[1], d = document.documentElement;
+    if (isLang(l)) { setLang(l); d.lang = l; d.dir = l === "ar" ? "rtl" : "ltr"; }
+    if (/mk_theme=light/.test(document.cookie)) d.dataset.theme = "light";
+  }, []);
+  useEarly(() => { if (document.documentElement.lang === lang) delete document.documentElement.dataset.wait; }, [lang]);
   const [local, setLocal] = useState<Local>(EMPTY);
   const [toast, setToast] = useState<{ text: string; n: number } | null>(null);
   const logged = Boolean(me.user);
@@ -55,8 +67,12 @@ function useAppValue(p: { catalog: Catalog; me: Me; lang: Lang; t: Dict; config:
   }, []);
   const reload = useCallback(async () => {
     const r = await fetch("/api/me/state", { cache: "no-store" });
-    if (r.ok) setMe(await r.json());
+    if (!r.ok) return;
+    const { config: c, ...m } = await r.json();
+    setMe(m);
+    setConfig((old) => (Object.keys(c).some((k) => c[k] !== old[k as keyof Config]) ? { ...old, ...c } : old));
   }, []);
+  useEffect(() => { reload().catch(() => {}).finally(() => setReady(true)); }, [reload]);
   const push = useCallback((action: string, data: Record<string, unknown>) => {
     if (loggedRef.current) call(`me/${action}`, data).catch((e) => { say(err(e)); reload().catch(() => {}); });
   }, [say, err, reload]);
@@ -101,7 +117,7 @@ function useAppValue(p: { catalog: Catalog; me: Me; lang: Lang; t: Dict; config:
   const signOut = useCallback(async () => { await call("auth/logout"); setMe((m) => ({ ...m, user: null, premiumUntil: null, favorites: [], progress: [], playlists: [], payments: [], notices: [] })); }, []);
 
   return {
-    ...p, ...maps, me, setMe, logged, premium: config.open || subscribed(me), subscribed: subscribed(me), config, favorites, progress, recent: lib.progress, favoriteIds: lib.favorites, playlists: lib.playlists,
+    catalog, lang, t, ready, ...maps, me, setMe, logged, premium: config.open || subscribed(me), subscribed: subscribed(me), config, favorites, progress, recent: lib.progress, favoriteIds: lib.favorites, playlists: lib.playlists,
     toggleFavorite, saveProgress, clearHistory, createPlaylist, setPlaylist, deletePlaylist, reload, signedIn, signOut, say, err, toast, call,
   };
 }

@@ -1,6 +1,7 @@
 import { closeSession, hashPassword, limit, requireUser, sha, COOKIE, uuid, verifyPassword } from "@/lib/server/auth.ts";
 import { ApiError, db, query } from "@/lib/server/db.ts";
 import { body, guard, json, opt, password, str } from "@/lib/server/http.ts";
+import { publicConfig } from "@/lib/server/catalog.ts";
 import { getMe } from "@/lib/server/me.ts";
 import { cookies } from "next/headers";
 
@@ -12,7 +13,8 @@ const SAVE = `insert into progress (user_id,media_id,position) select $1,id,$3 f
 export function GET(_: Request, { params }: { params: Promise<{ action: string }> }) {
   return guard(async () => {
     if ((await params).action !== "state") throw new ApiError(404, "not_found");
-    return json(await getMe());
+    const [me, config] = await Promise.all([getMe(), publicConfig()]);
+    return json({ ...me, config });
   });
 }
 export function POST(req: Request, { params }: { params: Promise<{ action: string }> }) {

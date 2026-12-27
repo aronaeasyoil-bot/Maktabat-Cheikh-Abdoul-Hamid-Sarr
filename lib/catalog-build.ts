@@ -7,7 +7,7 @@ export type MediaStatus = "ready" | "convert" | "hidden";
 export type Media = {
   id: string; kind: "audio" | "video"; title: string; collection: string; category: Category; order: number;
   duration: number; bytes: number; mime: string; ext: string; cover: string; status: MediaStatus; addedAt: string;
-  featured?: boolean; description?: string;
+  featured?: boolean; description?: string; part?: string;
 };
 /** Données strictement réservées au serveur. */
 export type Source = { ref: string; preview: [number, number][]; previewMode: "cut" | "window" };

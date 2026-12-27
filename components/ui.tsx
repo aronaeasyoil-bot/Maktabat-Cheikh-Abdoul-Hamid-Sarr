@@ -89,11 +89,11 @@ export function MediaCard({ m, list, wide }: { m: PublicMedia; list: PublicMedia
   );
 }
 export function CollectionCard({ c }: { c: Collection }) {
-  const { byCollection, t } = useApp(), n = byCollection.get(c.id)?.length ?? 0;
+  const { byCollection, t } = useApp(), list = byCollection.get(c.id) ?? [], n = list.length, parts = new Set(list.map((m) => m.part)).size;
   return (
     <Link className="ccard" href={`/collections/${c.id}`}>
       <Pic src={c.cover} sizes="(max-width:700px) 44vw, 220px" />
-      <span><b dir="auto">{c.title}</b><small>{n} {n > 1 ? t.items : t.item}</small></span>
+      <span><b dir="auto">{c.title}</b><small>{parts > 1 && `${parts} ${t.folders} · `}{n} {n > 1 ? t.items : t.item}</small></span>
     </Link>
   );
 }

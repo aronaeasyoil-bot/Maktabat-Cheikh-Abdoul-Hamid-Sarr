@@ -4,8 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import type { Catalog } from "@/lib/server/catalog.ts";
-import type { Me } from "@/lib/server/me.ts";
-import { DICTS, LANGS, type Lang } from "@/lib/i18n.ts";
+import { LANGS } from "@/lib/i18n.ts";
 import { AppProvider, useApp, type Config } from "./app.tsx";
 import { PlayerProvider, usePlayer } from "./player.tsx";
 import { FullPlayer, Gate, PlayerBar } from "./player-ui.tsx";
@@ -47,7 +46,7 @@ function Nav({ onGo }: { onGo?: () => void }) {
 }
 
 function Frame({ children }: { children: React.ReactNode }) {
-  const { t, me, logged, toast } = useApp(), { current, expanded } = usePlayer(), path = usePathname();
+  const { t, me, logged, ready, toast } = useApp(), { current, expanded } = usePlayer(), path = usePathname();
   const [drawer, setDrawer] = useState(false);
   const [thin, setThin] = useState(false);
   useEffect(() => { setThin(localStorage.getItem("mk_side") === "thin"); if ("serviceWorker" in navigator && process.env.NODE_ENV === "production") navigator.serviceWorker.register("/sw.js").catch(() => {}); }, []);
@@ -66,7 +65,7 @@ function Frame({ children }: { children: React.ReactNode }) {
         <header className="top">
           <button className="ib" onClick={menu} aria-label={t.menu} aria-expanded={drawer}><Icon name="menu" /></button>
           <Link className="logo" href="/" aria-label={`Maktabat Cheikh Abdoul Hamid Sarr, ${t.home}`}><Image src="/assets/images/logo-officiel.jpg" alt="Maktabat Cheikh Abdoul Hamid Sarr" width={936} height={211} priority sizes="190px" /></Link>
-          <Link className="login" href={logged ? "/profil" : "/connexion"}><Icon name="user" size={20} /><span>{logged ? me.user!.name.split(" ")[0] : t.login}</span>{unread > 0 && <i aria-label={`${unread} ${t.notifications}`}>{unread}</i>}</Link>
+          <Link className="login" href={logged ? "/profil" : "/connexion"}><Icon name="user" size={20} /><span>{logged ? me.user!.name.split(" ")[0] : ready ? t.login : ""}</span>{unread > 0 && <i aria-label={`${unread} ${t.notifications}`}>{unread}</i>}</Link>
         </header>
         <nav className="side-nav" aria-label={t.menu}><Nav /></nav>
         <div className={`drawer${drawer ? " open" : ""}`} inert={!drawer || undefined}>
@@ -84,6 +83,6 @@ function Frame({ children }: { children: React.ReactNode }) {
   );
 }
 
-export function Shell({ children, lang, ...p }: { catalog: Catalog; me: Me; lang: Lang; config: Config; children: React.ReactNode }) {
-  return <AppProvider {...p} lang={lang} t={DICTS[lang]}><PlayerProvider><ActionsProvider><Frame>{children}</Frame></ActionsProvider></PlayerProvider></AppProvider>;
+export function Shell({ children, ...p }: { catalog: Catalog; accounts: boolean; config: Config; children: React.ReactNode }) {
+  return <AppProvider {...p}><PlayerProvider><ActionsProvider><Frame>{children}</Frame></ActionsProvider></PlayerProvider></AppProvider>;
 }

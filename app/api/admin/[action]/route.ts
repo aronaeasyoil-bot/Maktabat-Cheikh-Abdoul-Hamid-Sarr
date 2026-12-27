@@ -35,7 +35,7 @@ export const GET = (_: Request, { params }: Ctx) => guard(async () => {
       return json({ ...n, top, days, runs, services: { mail: hasMail(), wave: hasWaveApi(), storage: hasR2(), drive: Boolean(process.env.DRIVE_ROOT_FOLDER_ID), cron: Boolean(process.env.CRON_SECRET) } });
     }
     case "content": return json({
-      media: await query(`select id,kind,title,collection_id as collection,category,sort,duration,cover,status,featured,missing,description,ext from media order by collection_id,sort,title`),
+      media: await query(`select id,kind,title,collection_id as collection,part,category,sort,duration,cover,status,featured,missing,description,ext from media order by collection_id,sort,title`),
       collections: await query("select id,title,category,cover,sort,description,hidden from collections order by sort"),
       files: await query("select id,name,mime from files order by created_at desc limit 200"),
     });
@@ -69,9 +69,9 @@ export const POST = (req: Request, { params }: Ctx) => guard(async () => {
   const b = await body(req);
   switch (action) {
     case "media-save":
-      await query(`update media set title=$2,collection_id=$3,category=$4,sort=$5,cover=$6,featured=$7,description=$8,
+      await query(`update media set title=$2,collection_id=$3,category=$4,sort=$5,cover=$6,featured=$7,description=$8,part=$10,
         status=case when status='convert' then status when $9 then 'hidden' else 'ready' end where id=$1`,
-        [str(b.id, 12), str(b.title, 160), str(b.collection, 120), cat(b.category), int(b.sort), safeUrl(b.cover) ?? COVER, Boolean(b.featured), opt(b.description, 2000), Boolean(b.hidden)]);
+        [str(b.id, 12), str(b.title, 160), str(b.collection, 120), cat(b.category), int(b.sort), safeUrl(b.cover) ?? COVER, Boolean(b.featured), opt(b.description, 2000), Boolean(b.hidden), opt(b.part, 120) ?? ""]);
       break;
     case "collection-save":
       await query(`insert into collections (id,title,category,sort,cover,description,hidden) values ($1,$2,$3,$4,$5,$6,$7)

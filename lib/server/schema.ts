@@ -59,5 +59,6 @@ create table if not exists settings (key text primary key, value text not null);
 create table if not exists sync_runs (
   id bigint generated always as identity primary key, started_at timestamptz not null default now(), finished_at timestamptz,
   added int, updated int, missing int, remaining int, error text);
+alter table media add column if not exists part text not null default '';
 create table if not exists rate_limits (key text primary key, hits int not null, reset_at timestamptz not null);
 `;

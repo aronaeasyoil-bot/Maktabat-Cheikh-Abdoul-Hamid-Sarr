@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import type { Collection } from "@/lib/catalog-build.ts";
 import type { PublicMedia } from "@/lib/server/catalog.ts";
 import type { Doc } from "@/lib/server/content.ts";
 import type { Playlist } from "@/lib/server/me.ts";
@@ -10,7 +11,8 @@ import { usePlayer } from "./player.tsx";
 import { Bars, CollectionCard, Dialog, Empty, Fav, MediaCard, Pic, Rail, Track, useActions } from "./ui.tsx";
 import { Icon } from "./icons.tsx";
 
-const HERO = ["fakiha", "al-fatiha", "ibn-hanchir", "sourate-an-nour", "khoutba"];
+const HERO = ["fakiha", "al-fatiha", "ibn-hanchir", "sourates", "khoutba"];
+const byName = (l: Collection[]) => [...l].sort((a, b) => a.title.localeCompare(b.title, "fr"));
 const SECTIONS = ["enseignements", "conferences", "gamou", "ziar", "khoutba", "archives", "videos"] as const;
 
 /** Listes calculées à partir du catalogue réel et des écoutes réelles. */
@@ -83,13 +85,12 @@ function Daily({ m, label }: { m: PublicMedia; label: string }) {
 export function Home({ docs }: { docs: Doc[] }) {
   const app = useApp(), { t, catalog } = app, L = useLists(), router = useRouter();
   const [q, setQ] = useState("");
-  const cat = (k: string) => catalog.media.filter((m) => m.category === k);
+  const bySize = (l: Collection[]) => [...l].sort((a, b) => (app.byCollection.get(b.id)?.length ?? 0) - (app.byCollection.get(a.id)?.length ?? 0));
   const rail = (title: string, key: string, list: PublicMedia[], empty?: string) => (
     <Rail title={title} href={list.length ? `/section/${key}` : undefined} empty={list.length ? undefined : empty}>{list.slice(0, 14).map((m) => <MediaCard key={m.id} m={m} list={list} />)}</Rail>
   );
   const folders = (key: "enseignements" | "conferences" | "gamou" | "archives") => {
-    const cs = catalog.collections.filter((c) => c.category === key);
-    return <Rail title={t[key]} href={`/section/${key}`}>{cs.length > 5 ? cs.slice(0, 14).map((c) => <CollectionCard key={c.id} c={c} />) : cat(key).slice(0, 14).map((m) => <MediaCard key={m.id} m={m} list={cat(key)} />)}</Rail>;
+    return <Rail title={t[key]} href={`/section/${key}`}>{byName(catalog.collections.filter((c) => c.category === key)).map((c) => <CollectionCard key={c.id} c={c} />)}</Rail>;
   };
   return (
     <>
@@ -98,11 +99,11 @@ export function Home({ docs }: { docs: Doc[] }) {
         {q.trim().length > 1 && <Suggest q={q} />}</form>
       <div className="dailies">{L.daily && <Daily m={L.daily} label={t.dailyAudio} />}{L.dailyVideo && <Daily m={L.dailyVideo} label={t.dailyVideo} />}</div>
       {rail(t.continueL, "reprendre", L.going, t.continueEmpty)}
+      <Rail title={t.collections} href="/bibliotheque">{bySize(catalog.collections).slice(0, 14).map((c) => <CollectionCard key={c.id} c={c} />)}</Rail>
       {rail(t.newest, "nouveautes", L.newest)}
       {rail(t.popular, "plus-ecoutes", L.popular, t.popularEmpty)}
       {rail(L.personal ? t.forYou : t.toDiscover, "pour-vous", L.forYou)}
       {folders("conferences")}{folders("gamou")}{folders("enseignements")}{folders("archives")}
-      <Rail title={t.collections} href="/bibliotheque">{catalog.collections.slice(0, 14).map((c) => <CollectionCard key={c.id} c={c} />)}</Rail>
       <Rail title={t.digital} href={docs.length ? "/documents" : undefined} empty={docs.length ? undefined : t.docsEmpty}>{docs.slice(0, 14).map((d) => <DocCard key={d.id} d={d} />)}</Rail>
     </>
   );
@@ -160,15 +161,14 @@ const Lists = ({ list, base = "/playlists/" }: { list: Playlist[]; base?: string
 };
 export function Library({ official }: { official: Playlist[] }) {
   const app = useApp(), { t, catalog } = app, [k, setK] = useState<string>("");
-  const cs = k ? catalog.collections.filter((c) => c.category === k) : catalog.collections;
+  const cs = byName(k ? catalog.collections.filter((c) => c.category === k) : catalog.collections);
   return (
     <div className="page"><h1>{t.library}</h1>
+      <div className="chips"><button aria-pressed={!k} onClick={() => setK("")}>{t.all}</button>{SECTIONS.map((s) => <button key={s} aria-pressed={k === s} onClick={() => setK(s)}>{t[s]}</button>)}</div>
+      <div className="grid cc">{cs.map((c) => <CollectionCard key={c.id} c={c} />)}</div>
       <div className="between"><h2>{t.myPlaylists}</h2><NewPlaylist /></div>
       {app.playlists.length ? <Lists list={app.playlists} /> : <p className="empty">{t.playlistsEmpty}</p>}
       {official.length > 0 && <><h2>{t.official}</h2><Lists list={official} /></>}
-      <h2>{t.collections}</h2>
-      <div className="chips"><button aria-pressed={!k} onClick={() => setK("")}>{t.all}</button>{SECTIONS.map((s) => <button key={s} aria-pressed={k === s} onClick={() => setK(s)}>{t[s]}</button>)}</div>
-      <div className="grid cc">{cs.map((c) => <CollectionCard key={c.id} c={c} />)}</div>
     </div>
   );
 }
@@ -182,22 +182,42 @@ function ListHead({ title, sub, cover, list, children, extra }: { title: string;
     </header>
   );
 }
+/** Contenu d'un grand dossier : un sous-dossier par année ou par lieu, à ouvrir d'un geste. */
+function Parts({ list }: { list: PublicMedia[] }) {
+  const pl = usePlayer(), { t } = useApp(), [open, setOpen] = useState<string | null>(null);
+  const parts = useMemo(() => { const g = new Map<string, PublicMedia[]>(); for (const m of list) g.set(m.part ?? "", [...(g.get(m.part ?? "") ?? []), m]); return [...g]; }, [list]);
+  const tracks = (l: PublicMedia[]) => <ol className="tracks">{l.map((m, i) => <Track key={m.id} m={m} list={l} n={i + 1} />)}</ol>;
+  if (parts.length < 2) return tracks(list);
+  const here = pl.current && list.includes(pl.current) ? pl.current.part ?? "" : null;
+  return (
+    <ul className="parts">{parts.map(([name, l]) => {
+      const on = (open ?? here) === name;
+      return (
+        <li key={name} className={on ? "on" : ""}>
+          <div className="part-head"><h2><button aria-expanded={on} onClick={() => setOpen(on ? "\0" : name)}><Icon name="folder" size={24} /><span><b dir="auto">{name || t.other}</b><small>{l.length} {l.length > 1 ? t.items : t.item} · {longTime(l.reduce((a, m) => a + m.duration, 0), t)}</small></span><Icon name="down" size={20} /></button></h2>
+            <button className="ib solid" aria-label={`${t.play} : ${name || t.other}`} onClick={() => pl.start(l.map((m) => m.id))}><Icon name="play" size={19} /></button></div>
+          {on && tracks(l)}
+        </li>
+      );
+    })}</ul>
+  );
+}
 export function CollectionView({ id }: { id: string }) {
   const { collections, byCollection, t } = useApp(), c = collections.get(id);
   if (!c) return null;
   const list = byCollection.get(id) ?? [];
-  return <div className="page"><ListHead title={c.title} sub={t[c.category as "gamou"]} cover={c.cover} list={list}>{c.description && <p dir="auto">{c.description}</p>}</ListHead><ol className="tracks">{list.map((m, i) => <Track key={m.id} m={m} list={list} n={i + 1} />)}</ol></div>;
+  return <div className="page"><ListHead title={c.title} sub={t[c.category as "gamou"]} cover={c.cover} list={list}>{c.description && <p dir="auto">{c.description}</p>}</ListHead><Parts key={id} list={list} /></div>;
 }
 export function SectionView({ k }: { k: string }) {
   const { t, catalog } = useApp(), L = useLists();
   const special: Record<string, [string, PublicMedia[], string?]> = { reprendre: [t.continueL, L.going, t.continueEmpty], nouveautes: [t.newest, L.newest], "plus-ecoutes": [t.popular, L.popular, t.popularEmpty], "pour-vous": [L.personal ? t.forYou : t.toDiscover, L.forYou] };
-  const s = special[k], list = s?.[1] ?? catalog.media.filter((m) => m.category === k), cs = s ? [] : catalog.collections.filter((c) => c.category === k);
+  const s = special[k], list = s?.[1] ?? catalog.media.filter((m) => m.category === k), cs = s ? [] : byName(catalog.collections.filter((c) => c.category === k));
   const [n, setN] = useState(60);
   return (
     <div className="page"><ListHead title={s?.[0] ?? t[k as "gamou"]} list={list} />
       {cs.length > 1 && <div className="grid cc">{cs.map((c) => <CollectionCard key={c.id} c={c} />)}</div>}
-      {list.length ? k === "videos" ? <div className="grid v">{list.map((m) => <MediaCard key={m.id} m={m} list={list} wide />)}</div> : <ul className="tracks">{list.slice(0, n).map((m) => <Track key={m.id} m={m} list={list} />)}</ul> : <Empty icon="clock" text={s?.[2] ?? ""} />}
-      {list.length > n && k !== "videos" && <button className="btn ghost center" onClick={() => setN(n + 100)}>{t.more}</button>}
+      {cs.length > 1 ? null : cs.length === 1 && k !== "videos" ? <Parts list={list} /> : list.length ? k === "videos" ? <div className="grid v">{list.map((m) => <MediaCard key={m.id} m={m} list={list} wide />)}</div> : <ul className="tracks">{list.slice(0, n).map((m) => <Track key={m.id} m={m} list={list} />)}</ul> : <Empty icon="clock" text={s?.[2] ?? ""} />}
+      {list.length > n && cs.length === 0 && <button className="btn ghost center" onClick={() => setN(n + 100)}>{t.more}</button>}
     </div>
   );
 }
