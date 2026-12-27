@@ -1,0 +1,19 @@
+import { NextResponse, type NextRequest } from "next/server";
+
+/** Aperçus de lien (WhatsApp, Facebook…) : ils lisent la page d'inscription à l'adresse demandée. */
+const PREVIEW = /facebookexternalhit|facebot|whatsapp|twitterbot|telegrambot|linkedinbot|slackbot|discordbot/i;
+
+/** Sans compte, toute page du site mène à l'inscription. La session elle-même est vérifiée par /api/me/state et /api/stream. */
+export function proxy(req: NextRequest) {
+  if (req.cookies.has("mk_session") || req.cookies.has("mk_admin")) return NextResponse.next();
+  const to = req.nextUrl.clone(), from = req.nextUrl.pathname;
+  to.pathname = "/inscription"; to.search = "";
+  if (PREVIEW.test(req.headers.get("user-agent") ?? "")) return NextResponse.rewrite(to);
+  if (from !== "/") to.searchParams.set("suite", from);
+  const r = NextResponse.redirect(to, 307);
+  r.headers.set("cache-control", "no-store");
+  return r;
+}
+export const config = {
+  matcher: ["/((?!api/|_next/|assets/|admin(?:/|$)|connexion$|inscription$|mot-de-passe-oublie$|reinitialiser$|[^/]+\\.(?:png|svg|js|html|txt|xml|webmanifest)$).*)"],
+};

@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { COUNTRIES, countryName, dialOf, flag, FREQUENT, showPhone } from "@/lib/countries.ts";
 import type { PublicMedia } from "@/lib/server/catalog.ts";
@@ -39,13 +39,13 @@ export function useSend() {
 const values = (e: React.FormEvent<HTMLFormElement>) => { e.preventDefault(); return Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>; };
 
 export function AuthForm({ mode }: { mode: "login" | "signup" | "forgot" | "reset" }) {
-  const app = useApp(), { t, call, lang } = app, { busy, send, note } = useSend(), router = useRouter(), sp = useSearchParams();
+  const app = useApp(), { t, call, lang } = app, { busy, send, note } = useSend(), sp = useSearchParams();
   const [done, setDone] = useState(""), [mail, setMail] = useState(false);
-  const raw = sp.get("suite") ?? "/profil", next = /^\/(?![\/\\])/.test(raw) ? raw : "/profil", keep = sp.get("suite") ? `?suite=${encodeURIComponent(next)}` : "";
+  const raw = sp.get("suite") ?? "/", next = /^\/(?![\/\\])/.test(raw) ? raw : "/", keep = sp.get("suite") ? `?suite=${encodeURIComponent(next)}` : "";
   const title = { login: t.signIn, signup: t.signUp, forgot: t.forgot, reset: t.newPassword }[mode];
   const submit = async (e: React.FormEvent<HTMLFormElement>) => {
     const v = values(e);
-    if (mode === "login" || mode === "signup") { if (await send(() => call(`auth/${mode}`, { ...v, locale: lang }))) { await app.signedIn(); router.replace(next); } }
+    if (mode === "login" || mode === "signup") { if (await send(() => call(`auth/${mode}`, { ...v, locale: lang }))) { await app.signedIn(); location.replace(next); } }
     else if (mode === "forgot") { if (await send(() => call("auth/forgot", v))) setDone(t.linkSent); }
     else if (await send(() => call("auth/reset", { ...v, token: location.hash.slice(1) }))) { window.history.replaceState(null, "", location.pathname); setDone(t.resetDone); }
   };
@@ -71,7 +71,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" | "forgot" | "rese
 const day = (d: string, lang: string) => new Date(d).toLocaleDateString(lang === "wo" ? "fr" : lang, { dateStyle: "long" });
 
 export function Profile() {
-  const app = useApp(), { t, me, lang, call } = app, router = useRouter(), prof = useSend(), pw = useSend();
+  const app = useApp(), { t, me, lang, call } = app, prof = useSend(), pw = useSend();
   const [install, setInstall] = useState<{ prompt: () => void } | null>(null), [ios, setIos] = useState(false);
   useEffect(() => {
     const w = window as unknown as { __install?: { prompt: () => void } };
@@ -97,7 +97,7 @@ export function Profile() {
       {me.user && <>
         <section className="box"><h2>{t.account}</h2><form onSubmit={async (e) => { const v = values(e); if (await prof.send(() => call("me/profile", v))) { app.say(t.saved); app.reload(); } }}><Names first={me.user.first_name ?? me.user.name.split(" ")[0]} last={me.user.last_name ?? me.user.name.split(" ").slice(1).join(" ")} /><PhoneField tel={me.user.phone ?? ""} country={me.user.country} required={!me.user.email} />{prof.note}<button className="btn ghost" disabled={prof.busy}>{t.save}</button></form></section>
         <section className="box"><h2>{t.password}</h2><form onSubmit={async (e) => { const f = e.currentTarget, v = values(e); if (await pw.send(() => call("me/password", v))) { app.say(t.saved); f.reset(); } }}><Field label={t.currentPassword} name="current" type="password" autoComplete="current-password" required /><Field label={t.newPassword} name="password" type="password" autoComplete="new-password" minLength={6} hint={t.pwHint} required />{pw.note}<button className="btn ghost" disabled={pw.busy}>{t.save}</button></form></section>
-        <button className="btn ghost" onClick={async () => { await app.signOut().catch((e) => app.say(app.err(e))); router.push("/"); }}>{t.logout}</button></>}
+        <button className="btn ghost" onClick={async () => { await app.signOut().catch((e) => app.say(app.err(e))); location.assign("/connexion"); }}>{t.logout}</button></>}
     </div>
   );
 }

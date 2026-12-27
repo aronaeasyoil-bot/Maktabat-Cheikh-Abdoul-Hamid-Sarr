@@ -100,7 +100,6 @@ export function Home({ docs }: { docs: Doc[] }) {
       <form className="home-search" role="search" onSubmit={(e) => { e.preventDefault(); router.push(`/recherche?q=${encodeURIComponent(q)}`); }}><SearchBox value={q} onChange={setQ} />
         {q.trim().length > 1 && <Suggest q={q} />}</form>
       <div className="dailies">{L.daily && <Daily m={L.daily} label={t.dailyAudio} />}{L.dailyVideo && <Daily m={L.dailyVideo} label={t.dailyVideo} />}</div>
-      {app.ready && !app.logged && app.me.accounts && <section className="join"><div><h2>{t.joinTitle}</h2><p>{t.joinText}</p></div><Link className="btn" href="/inscription">{t.signUp}</Link></section>}
       {rail(t.continueL, "reprendre", L.going, t.continueEmpty)}
       <Rail title={t.collections} href="/bibliotheque">{alternate(bySize(catalog.collections).slice(0, 14)).map((c) => <CollectionCard key={c.id} c={c} />)}</Rail>
       {rail(t.newest, "nouveautes", L.newest)}

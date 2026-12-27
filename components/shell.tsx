@@ -57,6 +57,8 @@ function Frame({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener("keydown", k);
   }, [drawer]);
   const menu = () => { if (matchMedia("(min-width:1024px)").matches) setThin((x) => { localStorage.setItem("mk_side", x ? "wide" : "thin"); return !x; }); else setDrawer(true); };
+  // Session expirée ou compte désactivé : retour à la connexion.
+  useEffect(() => { if (me.accounts && !me.access) location.replace(`/connexion?suite=${encodeURIComponent(location.pathname)}`); }, [me.accounts, me.access]);
   const unread = me.notices.filter((n) => !n.read).length;
   return (
     <>
@@ -80,6 +82,17 @@ function Frame({ children }: { children: React.ReactNode }) {
       <Gate />
       <div className="toast" role="status">{toast && <span key={toast.n}>{toast.text}</span>}</div>
     </>
+  );
+}
+
+const EMPTY = { media: [], collections: [] } as unknown as Catalog;
+/** Cadre des pages d'inscription et de connexion : logo, langue, photo, formulaire. */
+export function Entry({ children, ...p }: { accounts: boolean; config: Config; children: React.ReactNode }) {
+  return (
+    <AppProvider {...p} catalog={EMPTY}>
+      <div className="entry"><header><span className="logo"><Image src="/assets/images/logo-officiel.jpg" alt="Maktabat Cheikh Abdoul Hamid Sarr" width={936} height={211} priority sizes="190px" /></span><LangSelect /></header>
+        <main id="contenu"><Image className="portrait" src="/assets/images/partage.jpg" alt="Cheikh Abdoul Hamid Sarr" width={1200} height={630} priority sizes="(max-width:480px) 100vw, 440px" />{children}</main></div>
+    </AppProvider>
   );
 }
 

@@ -177,8 +177,16 @@ function useEngine() {
     if (was.current === app.premium) return;
     was.current = app.premium;
     const L = live.current, el = elOf(L.current?.kind);
-    if (L.current && el) load(L.current.id, false, app.premium ? el.currentTime : 0);
+    if (L.current && el) load(L.current.id, app.premium && !el.paused, app.premium ? el.currentTime : 0);
   }, [app.premium, load]);
+  // Le compte arrive juste après la page : on rejoint la position enregistrée, même si l'écoute vient de commencer.
+  useEffect(() => {
+    const L = live.current, el = elOf(L.current?.kind), at = L.current ? L.app.progress.get(L.current.id) ?? 0 : 0;
+    if (!app.ready || !app.logged || !L.current || !el || L.start || el.currentTime > 8) return;
+    if (at <= 3 || at >= (L.app.premium ? L.current.duration - 20 : FREE - 10)) return;
+    L.start = L.last = at; setTime(at);
+    if (el.readyState) el.currentTime = at;
+  }, [app.ready, app.logged]);
 
   useEffect(() => {
     if (!sleep || sleep === "track") return;

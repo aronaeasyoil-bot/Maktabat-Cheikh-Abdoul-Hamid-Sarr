@@ -24,7 +24,7 @@ const subscribed = (me: Me) => Boolean(me.premiumUntil && new Date(me.premiumUnt
 const useEarly = typeof window === "undefined" ? useEffect : useLayoutEffect;
 function useAppValue(p: { catalog: Catalog; accounts: boolean; config: Config }) {
   const { catalog } = p;
-  const [me, setMe] = useState<Me>({ accounts: p.accounts, user: null, premiumUntil: null, favorites: [], progress: [], playlists: [], payments: [], notices: [] });
+  const [me, setMe] = useState<Me>({ accounts: p.accounts, access: true, user: null, premiumUntil: null, favorites: [], progress: [], playlists: [], payments: [], notices: [] });
   const [config, setConfig] = useState(p.config);
   const [ready, setReady] = useState(false);
   const [lang, setLang] = useState<Lang>("fr");

@@ -6,13 +6,13 @@ export type Playlist = { id: string; title: string; items: string[] };
 export type Payment = { id: string; method: string; amount: number; status: string; reference: string | null; created_at: string };
 export type Notice = { id: string; title: string; body: string; link: string | null; created_at: string; read: boolean };
 export type Me = {
-  accounts: boolean; user: Omit<User, "role"> | null; premiumUntil: string | null; favorites: string[];
+  accounts: boolean; /** Inscrit ou administrateur : peut voir le contenu. */ access: boolean; user: Omit<User, "role"> | null; premiumUntil: string | null; favorites: string[];
   progress: { id: string; position: number; at: string }[]; playlists: Playlist[]; payments: Payment[]; notices: Notice[];
 };
 
 export async function getMe(): Promise<Me> {
   const u = await currentUser();
-  const base: Me = { accounts: hasDatabase(), user: null, premiumUntil: null, favorites: [], progress: [], playlists: [], payments: [], notices: [] };
+  const base: Me = { accounts: hasDatabase(), access: Boolean(u ?? (await currentUser("admin"))), user: null, premiumUntil: null, favorites: [], progress: [], playlists: [], payments: [], notices: [] };
   if (!u) return base;
   const [premiumUntil, fav, progress, playlists, payments, notices] = await Promise.all([
     subscriptionEnd(u.id),

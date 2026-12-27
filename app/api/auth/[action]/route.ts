@@ -17,7 +17,7 @@ export function POST(req: Request, { params }: { params: Promise<{ action: strin
     }
     // Plafonds par adresse IP larges : les opérateurs mobiles partagent une IP entre de nombreux clients.
     if (action === "signup") {
-      await limit("signup", 60, 3600);
+      await limit("signup", 600, 3600);
       const first = str(b.first, 60, "invalid_name", 2), last = str(b.last, 60, "invalid_name", 2), { tel, country } = phoneOf(b.phone, b.country), hash = await hashPassword(password(b.password));
       const id = uuid();
       const [row] = await query("insert into users (id,name,first_name,last_name,phone,country,password_hash,locale) values ($1,$2,$3,$4,$5,$6,$7,$8) on conflict do nothing returning id",
@@ -28,7 +28,7 @@ export function POST(req: Request, { params }: { params: Promise<{ action: strin
     }
     if (action === "login" || action === "admin-login") {
       const mail = action === "login" && b.phone ? phoneOf(b.phone, b.country).tel : email(b.email);
-      await limit(action, 150, 900);
+      await limit(action, 600, 900);
       await limit(action, 8, 900, mail);
       const u = await find(mail);
       const ok = await verifyPassword(typeof b.password === "string" ? b.password.slice(0, 200) : "", u?.password_hash);

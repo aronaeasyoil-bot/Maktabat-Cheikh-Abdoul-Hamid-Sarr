@@ -113,7 +113,7 @@ h1,.hero h1{font-family:var(--f-ui),var(--f-ar),sans-serif;font-weight:800;lette
 .searchbox{max-width:100%;overflow:hidden}.searchbox input{width:0}
 @media(max-width:699px){.ccard b{font-size:clamp(15px,4.3vw,18px)}}
 @media(max-width:1023px){.hero:after{background:linear-gradient(to top,rgb(var(--veil)) 8%,rgba(var(--veil),.93) 34%,rgba(var(--veil),.72) 50%,transparent 74%)}}
-/* Téléphone avec indicatif, invitation à s'inscrire */
+/* Téléphone avec indicatif, pages d’entrée */
 .pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}.pair .field{min-width:0}.small{font-size:13px}
 .tel{display:flex;gap:8px}.tel input{flex:1;min-width:0}.dial{position:relative;display:flex;align-items:center;gap:7px;flex:none;min-height:48px;padding:0 12px;border-radius:12px;background:var(--s1);border:1px solid var(--line);font-weight:700}.dial i{font-style:normal;font-size:18px}.box .dial{background:var(--bg)}.dial select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:16px}.dial:focus-within{outline:2px solid var(--redt);outline-offset:2px}
-.join{margin:18px 18px 0;padding:18px;border-radius:18px;background:var(--s1);display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between}.join p{color:var(--mut);margin-top:3px}@media(min-width:1024px){.join{margin-inline:28px}}
+.entry{min-height:100vh;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}.entry>header{max-width:440px;margin:auto;padding:12px 18px;display:flex;align-items:center;justify-content:space-between}.entry main{max-width:440px;margin:auto}.portrait{display:block;width:calc(100% - 36px);height:auto;margin:4px 18px 0;border-radius:18px}.entry .page{padding-bottom:40px}

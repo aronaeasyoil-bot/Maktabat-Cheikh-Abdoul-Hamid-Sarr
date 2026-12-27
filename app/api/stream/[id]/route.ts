@@ -12,11 +12,15 @@ export const maxDuration = 60;
 /** Chaque réponse est courte : le navigateur redemande la suite, l'accès est donc revérifié en continu. */
 const CHUNK = 3 * 1024 * 1024;
 
+/** Il faut être inscrit pour écouter ; l'écoute complète demande un abonnement, sauf pendant la phase d'essai. */
 async function allowed(): Promise<boolean> {
-  if ((await getSettings()).openAccess === "1") return true; // phase d'essai, réglée dans l'administration
-  if (await currentUser("admin")) return true;
   const u = await currentUser();
-  return Boolean(u && (await subscriptionEnd(u.id)));
+  if (!u) {
+    if (await currentUser("admin")) return true;
+    throw new ApiError(401, "login_required");
+  }
+  if ((await getSettings()).openAccess === "1") return true; // réglée dans l'administration
+  return Boolean(await subscriptionEnd(u.id));
 }
 
 export function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
