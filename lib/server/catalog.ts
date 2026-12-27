@@ -40,15 +40,15 @@ async function load(): Promise<Catalog> {
   return { collections, media: media.map(({ order: _o, ...m }) => Object.fromEntries(Object.entries(m).filter(([, v]) => v != null && v !== "" && v !== false)) as PublicMedia), popular };
 }
 
-export async function getSource(id: string): Promise<(Source & { bytes: number; mime: string }) | null> {
+export async function getSource(id: string): Promise<(Source & { bytes: number; mime: string; duration: number }) | null> {
   if (hasDatabase()) {
-    const [r] = await query<{ source: Source; bytes: string; mime: string }>(
-      "select m.source,m.bytes,m.mime from media m join collections c on c.id=m.collection_id where m.id=$1 and m.status='ready' and not m.missing and not c.hidden", [id]);
-    return r ? { ...r.source, bytes: Number(r.bytes), mime: r.mime } : null;
+    const [r] = await query<{ source: Source; bytes: string; mime: string; duration: number }>(
+      "select m.source,m.bytes,m.mime,m.duration from media m join collections c on c.id=m.collection_id where m.id=$1 and m.status='ready' and not m.missing and not c.hidden", [id]);
+    return r ? { ...r.source, bytes: Number(r.bytes), mime: r.mime, duration: r.duration } : null;
   }
   const c = await bundled();
   const m = c.media.find((x) => x.id === id && x.status === "ready");
-  return m && c.sources[id] ? { ...c.sources[id], bytes: m.bytes, mime: m.mime } : null;
+  return m && c.sources[id] ? { ...c.sources[id], bytes: m.bytes, mime: m.mime, duration: m.duration } : null;
 }
 
 export const DEFAULTS = { price: "500", supportEmail: "contact@maktabatchs.org", waveQr: "", wavePhone: "", dailyAudio: "", dailyVideo: "", openAccess: "" };

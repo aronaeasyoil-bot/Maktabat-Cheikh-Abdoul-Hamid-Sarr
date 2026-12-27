@@ -5,6 +5,8 @@ const PREVIEW = /facebookexternalhit|facebot|whatsapp|twitterbot|telegrambot|lin
 
 /** Sans compte, toute page du site mène à l'inscription. La session elle-même est vérifiée par /api/me/state et /api/stream. */
 export function proxy(req: NextRequest) {
+  // Photo ouverte seule dans un onglet pour l'enregistrer : retour au site.
+  if (/^\/(assets\/|_next\/image)/.test(req.nextUrl.pathname)) return NextResponse.redirect(new URL("/", req.url), 307);
   if (req.cookies.has("mk_session") || req.cookies.has("mk_admin")) return NextResponse.next();
   const to = req.nextUrl.clone(), from = req.nextUrl.pathname;
   to.pathname = "/inscription"; to.search = "";
@@ -16,5 +18,8 @@ export function proxy(req: NextRequest) {
   return r;
 }
 export const config = {
-  matcher: ["/((?!api/|_next/|assets/|admin(?:/|$)|connexion$|inscription$|mot-de-passe-oublie$|reinitialiser$|[^/]+\\.(?:png|svg|js|html|txt|xml|webmanifest)$).*)"],
+  matcher: [
+    { source: "/assets/:path*", has: [{ type: "header", key: "sec-fetch-dest", value: "document" }] },
+    { source: "/_next/image", has: [{ type: "header", key: "sec-fetch-dest", value: "document" }] },
+    "/((?!api/|_next/|assets/|admin(?:/|$)|connexion$|inscription$|mot-de-passe-oublie$|reinitialiser$|[^/]+\\.(?:png|svg|js|html|txt|xml|webmanifest)$).*)"],
 };

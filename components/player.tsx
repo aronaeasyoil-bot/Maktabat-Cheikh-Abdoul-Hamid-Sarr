@@ -30,7 +30,7 @@ function useEngine() {
 
   const current = queue.index >= 0 ? app.media.get(queue.ids[queue.index]) ?? null : null;
   // État lu par les écouteurs du lecteur, toujours à jour sans les réinstaller.
-  const live = useRef({ app, queue, repeat, rate, sleep, current, loaded: "", heard: 0, last: 0, counted: false, saved: 0, start: 0 });
+  const live = useRef({ app, queue, repeat, rate, sleep, current, loaded: "", heard: 0, last: 0, counted: false, saved: 0, start: 0, retry: 0 });
   Object.assign(live.current, { app, queue, repeat, rate, sleep, current });
   const elOf = (kind?: string) => (kind === "video" ? video.current : audio.current);
 
@@ -133,6 +133,8 @@ function useEngine() {
         if (!mine(e) || !el.getAttribute("src")) return;
         // La fin des octets gratuits peut être signalée comme une erreur réseau.
         if (!L.app.premium && L.last > FREE - 12) return stop(el);
+        // Lien expiré après une longue pause : on en redemande un et on reprend au même endroit.
+        if (L.current && L.last > 0 && Date.now() - L.retry > 60_000) { L.retry = Date.now(); return load(L.current.id, true, L.last); }
         setPlaying(false); setWaiting(false); setFailed(true);
       },
     };
@@ -284,7 +286,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       <Time.Provider value={time}>{children}</Time.Provider>
       <audio ref={audio} preload="none" />
       <div ref={stage} className="video-stage" style={{ visibility: "hidden" }} onClick={() => (state.expanded ? state.toggle() : state.setExpanded(true))}>
-        <video ref={video} playsInline preload="none" />
+        <video ref={video} playsInline preload="none" controlsList="nodownload noremoteplayback" disablePictureInPicture />
       </div>
     </Ctx.Provider>
   );

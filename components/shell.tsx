@@ -17,6 +17,14 @@ export function setTheme(v: "dark" | "light") {
   document.documentElement.dataset.theme = v;
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content", v === "dark" ? "#090909" : "#ffffff");
 }
+/** Photos et lecteurs : pas de menu « Enregistrer » ni de glisser-déposer. */
+function useGuard() {
+  useEffect(() => {
+    const no = (e: Event) => { const x = e.target instanceof Element ? e.target : null; if (x?.closest("img,video,audio,.video-stage,.full") || x?.closest("a,button")?.querySelector("img")) e.preventDefault(); };
+    document.addEventListener("contextmenu", no); document.addEventListener("dragstart", no);
+    return () => { document.removeEventListener("contextmenu", no); document.removeEventListener("dragstart", no); };
+  }, []);
+}
 export function ThemeToggle() {
   const { t } = useApp();
   return <div className="seg" role="group" aria-label={t.theme}><button className="only-light" onClick={() => setTheme("dark")}><Icon name="moon" size={18} />{t.dark}</button><button className="only-dark" onClick={() => setTheme("light")}><Icon name="sun" size={18} />{t.light}</button></div>;
@@ -49,6 +57,7 @@ function Frame({ children }: { children: React.ReactNode }) {
   const { t, me, logged, ready, toast } = useApp(), { current, expanded } = usePlayer(), path = usePathname();
   const [drawer, setDrawer] = useState(false);
   const [thin, setThin] = useState(false);
+  useGuard();
   useEffect(() => { setThin(localStorage.getItem("mk_side") === "thin"); if ("serviceWorker" in navigator && process.env.NODE_ENV === "production") navigator.serviceWorker.register("/sw.js").catch(() => {}); }, []);
   useEffect(() => {
     if (!drawer) return;
@@ -88,6 +97,7 @@ function Frame({ children }: { children: React.ReactNode }) {
 const EMPTY = { media: [], collections: [] } as unknown as Catalog;
 /** Cadre des pages d'inscription et de connexion : logo, langue, photo, formulaire. */
 export function Entry({ children, ...p }: { accounts: boolean; config: Config; children: React.ReactNode }) {
+  useGuard();
   return (
     <AppProvider {...p} catalog={EMPTY}>
       <div className="entry"><header><span className="logo"><Image src="/assets/images/logo-officiel.jpg" alt="Maktabat Cheikh Abdoul Hamid Sarr" width={936} height={211} priority sizes="190px" /></span><LangSelect /></header>

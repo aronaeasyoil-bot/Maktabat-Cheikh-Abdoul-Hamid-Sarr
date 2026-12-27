@@ -1,7 +1,7 @@
 import { createReadStream } from "node:fs";
 import path from "node:path";
 import { Readable } from "node:stream";
-import { currentUser, subscriptionEnd } from "@/lib/server/auth.ts";
+import { currentUser, limit, subscriptionEnd } from "@/lib/server/auth.ts";
 import { getSettings, getSource } from "@/lib/server/catalog.ts";
 import { ApiError } from "@/lib/server/db.ts";
 import { guard } from "@/lib/server/http.ts";
@@ -13,12 +13,14 @@ export const maxDuration = 60;
 const CHUNK = 3 * 1024 * 1024;
 
 /** Il faut être inscrit pour écouter ; l'écoute complète demande un abonnement, sauf pendant la phase d'essai. */
-async function allowed(): Promise<boolean> {
+async function allowed(id: string): Promise<boolean> {
   const u = await currentUser();
   if (!u) {
     if (await currentUser("admin")) return true;
     throw new ApiError(401, "login_required");
   }
+  // Au plus 60 contenus différents par heure : largement assez pour écouter, pas pour aspirer la bibliothèque.
+  if ((await limit(`stream:${id}`, 1e9, 3600, u.id)) === 1) await limit("stream-new", 60, 3600, u.id);
   if ((await getSettings()).openAccess === "1") return true; // réglée dans l'administration
   return Boolean(await subscriptionEnd(u.id));
 }
@@ -26,11 +28,14 @@ async function allowed(): Promise<boolean> {
 export function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   return guard(async () => {
     const { id } = await params;
+    // Un lecteur demande toujours une plage d'octets ; un onglet, un cadre ou « Enregistrer sous » non.
+    if (!req.headers.has("range") || /^(document|iframe|frame|embed|object|image)$/.test(req.headers.get("sec-fetch-dest") ?? "")) throw new ApiError(403, "player_only");
     const src = /^[a-f0-9]{12}$/.test(id) ? await getSource(id) : null;
     if (!src) throw new ApiError(404, "not_found");
-    const full = await allowed();
+    const full = await allowed(id);
+    // Lien signé qui expire peu après la durée du contenu : inutile de le partager.
     if (full && src.ref.startsWith("r2:"))
-      return new Response(null, { status: 302, headers: { location: presign("GET", src.ref.slice(3), 6 * 3600), "cache-control": "no-store" } });
+      return new Response(null, { status: 302, headers: { location: presign("GET", src.ref.slice(3), Math.min(6 * 3600, Math.ceil(src.duration * 1.5) + 1800)), "cache-control": "no-store" } });
 
     // Sans abonnement, seuls les octets de la première minute existent pour le client.
     const total = !full && src.previewMode === "cut" ? src.preview[0][1] + 1 : src.bytes;

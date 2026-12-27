@@ -83,4 +83,5 @@ export async function limit(name: string, max: number, seconds: number, extra = 
        reset_at=case when rate_limits.reset_at<now() then excluded.reset_at else rate_limits.reset_at end returning hits`,
     [sha(`${name}:${extra || ip}`), seconds]);
   if (r.hits > max) throw new ApiError(429, "too_many_attempts");
+  return r.hits;
 }
