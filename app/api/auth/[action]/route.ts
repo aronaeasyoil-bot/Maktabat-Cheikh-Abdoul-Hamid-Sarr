@@ -1,4 +1,4 @@
-import { closeSession, hashPassword, limit, newToken, openSession, sha, uuid, verifyPassword } from "@/lib/server/auth.ts";
+import { closeSession, hashPassword, limit, newToken, openSession, rememberDevice, sha, uuid, verifyPassword } from "@/lib/server/auth.ts";
 import { ApiError, db, query } from "@/lib/server/db.ts";
 import { body, email, guard, json, password, siteUrl, str } from "@/lib/server/http.ts";
 import { phoneOf } from "@/lib/server/phone.ts";
@@ -24,16 +24,18 @@ export function POST(req: Request, { params }: { params: Promise<{ action: strin
         [id, `${first} ${last}`, first, last, tel, country, hash, ["fr", "ar", "en", "wo"].includes(b.locale) ? b.locale : "fr"]);
       if (!row) throw new ApiError(409, "phone_taken");
       await openSession(id, "member");
+      await rememberDevice(tel, country);
       return json({ ok: true });
     }
     if (action === "login" || action === "admin-login") {
-      const mail = action === "login" && b.phone ? phoneOf(b.phone, b.country).tel : email(b.email);
+      const phone = action === "login" && b.phone ? phoneOf(b.phone, b.country) : null, mail = phone?.tel ?? email(b.email);
       await limit(action, 600, 900);
       await limit(action, 8, 900, mail);
       const u = await find(mail);
       const ok = await verifyPassword(typeof b.password === "string" ? b.password.slice(0, 200) : "", u?.password_hash);
       if (!ok || u.disabled || (action === "admin-login" && u.role !== "admin")) throw new ApiError(401, "bad_credentials");
       await openSession(u.id, action === "login" ? "member" : "admin");
+      if (phone) await rememberDevice(phone.tel, phone.country);
       return json({ ok: true });
     }
     if (action === "forgot") {

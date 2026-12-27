@@ -9,6 +9,7 @@ export function proxy(req: NextRequest) {
   const to = req.nextUrl.clone(), from = req.nextUrl.pathname;
   to.pathname = "/inscription"; to.search = "";
   if (PREVIEW.test(req.headers.get("user-agent") ?? "")) return NextResponse.rewrite(to);
+  if (req.cookies.has("mk_known")) to.pathname = "/connexion"; // déjà inscrit sur cet appareil
   if (from !== "/") to.searchParams.set("suite", from);
   const r = NextResponse.redirect(to, 307);
   r.headers.set("cache-control", "no-store");

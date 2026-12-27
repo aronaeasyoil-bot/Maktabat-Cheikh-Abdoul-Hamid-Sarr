@@ -42,6 +42,8 @@ export function AuthForm({ mode }: { mode: "login" | "signup" | "forgot" | "rese
   const app = useApp(), { t, call, lang } = app, { busy, send, note } = useSend(), sp = useSearchParams();
   const [done, setDone] = useState(""), [mail, setMail] = useState(false);
   const raw = sp.get("suite") ?? "/", next = /^\/(?![\/\\])/.test(raw) ? raw : "/", keep = sp.get("suite") ? `?suite=${encodeURIComponent(next)}` : "";
+  const [known, setKnown] = useState<{ iso: string; tel: string } | null>(null);
+  useEffect(() => { const k = /(?:^|; )mk_known=([A-Z]{2})(\d+)/.exec(document.cookie); if (k && mode === "login") setKnown({ iso: k[1], tel: `+${k[2]}` }); }, [mode]);
   const title = { login: t.signIn, signup: t.signUp, forgot: t.forgot, reset: t.newPassword }[mode];
   const submit = async (e: React.FormEvent<HTMLFormElement>) => {
     const v = values(e);
@@ -56,13 +58,13 @@ export function AuthForm({ mode }: { mode: "login" | "signup" | "forgot" | "rese
         : done ? <><p className="notice" role="status">{done}</p><Link className="btn" href="/connexion">{t.signIn}</Link></>
         : <form onSubmit={submit}>
           {mode === "signup" && <Names />}
-          {(mode === "signup" || (mode === "login" && !mail)) && <PhoneField />}
+          {(mode === "signup" || (mode === "login" && !mail)) && <PhoneField key={known?.tel} tel={known?.tel} country={known?.iso} />}
           {(mode === "forgot" || (mode === "login" && mail)) && <Field label={t.email} name="email" type="email" autoComplete="email" required dir="ltr" />}
           {mode !== "forgot" && <Field label={mode === "reset" ? t.newPassword : t.password} name="password" type="password" autoComplete={mode === "login" ? "current-password" : "new-password"} minLength={mode === "login" ? undefined : 6} required hint={mode === "login" ? undefined : t.pwHint} dir="ltr" />}
           {mode === "signup" && <p className="muted small">{t.privacy}</p>}
           {note}<button className="btn wide" disabled={busy}>{busy ? <span className="spin" /> : mode === "forgot" ? t.sendLink : mode === "reset" ? t.save : title}</button>
-          {mode === "login" && <><button type="button" className="link" onClick={() => setMail(!mail)}>{mail ? t.byPhone : t.byEmail}</button><Link className="link" href="/mot-de-passe-oublie">{t.forgot}</Link><p className="muted">{t.noAccount} <Link className="link" href={`/inscription${keep}`}>{t.signUp}</Link></p></>}
-          {mode === "signup" && <p className="muted">{t.hasAccount} <Link className="link" href={`/connexion${keep}`}>{t.signIn}</Link></p>}
+          {mode === "login" && <><button type="button" className="link" onClick={() => setMail(!mail)}>{mail ? t.byPhone : t.byEmail}</button><Link className="link" href="/mot-de-passe-oublie">{t.forgot}</Link><p className="muted other">{t.noAccount}</p><Link className="btn ghost wide" href={`/inscription${keep}`}>{t.signUp}</Link></>}
+          {mode === "signup" && <><p className="muted other">{t.hasAccount}</p><Link className="btn ghost wide" href={`/connexion${keep}`}>{t.signIn}</Link></>}
         </form>}
     </div>
   );

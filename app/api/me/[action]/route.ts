@@ -1,4 +1,4 @@
-import { closeSession, hashPassword, limit, requireUser, sha, COOKIE, uuid, verifyPassword } from "@/lib/server/auth.ts";
+import { closeSession, hashPassword, limit, renewSession, requireUser, sha, COOKIE, uuid, verifyPassword } from "@/lib/server/auth.ts";
 import { ApiError, db, query } from "@/lib/server/db.ts";
 import { body, guard, json, password, str } from "@/lib/server/http.ts";
 import { phoneOf } from "@/lib/server/phone.ts";
@@ -15,6 +15,7 @@ export function GET(_: Request, { params }: { params: Promise<{ action: string }
   return guard(async () => {
     if ((await params).action !== "state") throw new ApiError(404, "not_found");
     const [me, config] = await Promise.all([getMe(), publicConfig()]);
+    if (me.user) await renewSession();
     return json({ ...me, config });
   });
 }

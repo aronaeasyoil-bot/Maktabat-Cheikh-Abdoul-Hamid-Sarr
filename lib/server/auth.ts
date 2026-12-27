@@ -32,6 +32,17 @@ export async function openSession(userId: string, kind: Kind) {
     httpOnly: true, sameSite: kind === "admin" ? "strict" : "lax", secure: process.env.NODE_ENV === "production" && !process.env.MAKTABAT_PGLITE_DIR, path: "/", maxAge: ttl / 1000,
   });
 }
+/** Appareil déjà utilisé par un inscrit : la prochaine fois, on ouvre la connexion avec son numéro. */
+export async function rememberDevice(tel: string, country: string) {
+  (await cookies()).set("mk_known", `${country}${tel.slice(1)}`, { sameSite: "lax", secure: process.env.NODE_ENV === "production" && !process.env.MAKTABAT_PGLITE_DIR, path: "/", maxAge: (400 * DAY) / 1000 });
+}
+/** Chaque visite prolonge la session : un auditeur régulier n'a jamais à se reconnecter. */
+export async function renewSession() {
+  const jar = await cookies(), token = jar.get(COOKIE.member)?.value;
+  if (!token) return;
+  const [r] = await query("update sessions set expires_at=$2 where token_hash=$1 and kind='member' and expires_at>now() and expires_at<now()+interval '53 days' returning token_hash", [sha(token), new Date(Date.now() + 60 * DAY)]);
+  if (r) jar.set(COOKIE.member, token, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production" && !process.env.MAKTABAT_PGLITE_DIR, path: "/", maxAge: (60 * DAY) / 1000 });
+}
 export async function closeSession(kind: Kind) {
   const jar = await cookies();
   const t = jar.get(COOKIE[kind])?.value;
