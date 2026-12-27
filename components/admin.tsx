@@ -1,4 +1,5 @@
 "use client";
+import { PHOTO_IDS } from "@/lib/covers.ts";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { DICTS } from "@/lib/i18n.ts";
@@ -43,7 +44,7 @@ function FileField({ name, label, value, accept = "image/jpeg,image/png,image/we
   const [v, setV] = useState(value ?? ""), { busy, act, note } = useAct(), img = !accept.includes("pdf");
   return <div className="fm"><label>{label}<div className="im">{img && v && <img src={v} alt="" />}<input name={name} value={v} onChange={(e) => setV(e.target.value)} placeholder="https://… ou choisir un fichier" /></div></label>
     <label className="mut">{busy ? "Envoi…" : "Choisir un fichier (4 Mo maximum)"}<input type="file" accept={accept} onChange={(e) => { const f = e.target.files?.[0]; if (!f) return; const d = new FormData(); d.set("file", f); act(async () => setV((await api("admin/upload", d)).url)); }} /></label>
-    {img && <div className="im">{[1, 2, 3, 4, 5].map((n) => <button type="button" key={n} aria-label={`Photo ${n}`} onClick={() => setV(`/assets/images/photo-${n}.jpg`)} style={{ border: 0, padding: 0, background: "none", cursor: "pointer" }}><img src={`/assets/images/photo-${n}.jpg`} alt="" loading="lazy" /></button>)}</div>}{note}</div>;
+    {img && <div className="im">{PHOTO_IDS.map((n) => <button type="button" key={n} aria-label={`Photo ${n}`} onClick={() => setV(`/assets/images/photo-${n}.jpg`)} style={{ border: 0, padding: 0, background: "none", cursor: "pointer" }}><img src={`/assets/images/photo-${n}.jpg`} alt="" loading="lazy" /></button>)}</div>}{note}</div>;
 }
 const CatSelect = ({ value }: { value: string }) => <label>Catégorie<select name="category" defaultValue={value}>{CATEGORIES.map((c) => <option key={c} value={c}>{catName(c)}</option>)}</select></label>;
 

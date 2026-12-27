@@ -5,7 +5,8 @@ import path from "node:path";
 import { SCHEMA } from "./schema.ts";
 import { unseal } from "./seal.ts";
 import { createHash } from "node:crypto";
-import { organize } from "../folders.ts";
+import { dress } from "../covers.ts";
+import { inOrder, organize } from "../folders.ts";
 import type { Collection, Media, Source } from "../catalog-build.ts";
 
 type Row = Record<string, any>;
@@ -47,13 +48,14 @@ async function connect(): Promise<Db> {
       },
     };
     // Tables déjà à jour : une seule petite lecture au démarrage du serveur.
-    const version = createHash("sha256").update(SCHEMA).digest("hex").slice(0, 16);
+    const version = createHash("sha256").update(`${SCHEMA}covers-1`).digest("hex").slice(0, 16);
     const known = await out.query("select value from settings where key='schema'").catch(() => []);
     if (known[0]?.value !== version) await out.tx(async (q) => {
       await q("select pg_advisory_xact_lock(7412026)");
       for (const s of SCHEMA.split(";").map((x) => x.trim()).filter(Boolean)) await q(s);
       await seed(q);
       await regroup(q);
+      await redress(q);
       await q("insert into settings (key,value) values ('schema',$1) on conflict (key) do update set value=excluded.value", [version]);
     });
   } else {
@@ -67,7 +69,7 @@ async function connect(): Promise<Db> {
       query: async (sql, params) => (await lite.query(sql, params as any[])).rows as any,
       tx: (fn) => lite.transaction(async (t) => fn(async (sql, params) => (await t.query(sql, params as any[])).rows as any)) as any,
     };
-    await out.tx(async (q) => { await seed(q); await regroup(q); });
+    await out.tx(async (q) => { await seed(q); await regroup(q); await redress(q); });
   }
   return out;
 }
@@ -75,7 +77,10 @@ async function connect(): Promise<Db> {
 export async function bundledCatalog(): Promise<{ collections: Collection[]; media: Media[]; sources: Record<string, Source>; skipped: string[] }> {
   const raw = JSON.parse(await readFile(path.join(process.cwd(), "server", "catalog.json"), "utf8"));
   const open = (s: string, empty: string) => JSON.parse(process.env.CATALOG_KEY ? unseal(s) : empty);
-  return { ...raw, ...organize(raw.collections, raw.media), sources: open(raw.sources, "{}"), skipped: open(raw.skipped, "[]") };
+  const cat = organize<Media>(raw.collections, raw.media), covers = dress(cat.collections, displayed(cat.collections, cat.media));
+  for (const c of cat.collections) c.cover = covers.collections.get(c.id) ?? c.cover;
+  for (const m of cat.media) m.cover = covers.media.get(m.id) ?? m.cover;
+  return { ...raw, ...cat, sources: open(raw.sources, "{}"), skipped: open(raw.skipped, "[]") };
 }
 
 /** Une seule fois : range un catalogue déjà en base dans les grands dossiers. Aucun média n'est supprimé. */
@@ -92,6 +97,21 @@ async function regroup(q: Query) {
     await q("delete from collections c where id=any($1::text[]) and not exists (select 1 from media where collection_id=c.id)", [old.map((c) => c.id).filter((id) => !kept.has(id))]);
   }
   await q("insert into settings (key,value) values ('folders','1') on conflict (key) do nothing");
+}
+
+const displayed = <M extends Pick<Media, "collection" | "kind" | "order" | "title" | "part">>(collections: Collection[], media: M[]) => {
+  const rank = new Map(collections.map((c, i) => [c.id, i])), key = (m: M) => ({ part: m.part ?? "", kind: m.kind, order: m.order, title: m.title });
+  return [...media].sort((a, b) => (rank.get(a.collection) ?? 0) - (rank.get(b.collection) ?? 0) || inOrder(key(a), key(b)));
+};
+/** Une seule fois : répartit les photos du site. Les pochettes choisies à la main (autres images) ne changent pas. */
+async function redress(q: Query) {
+  if ((await q("select 1 from settings where key='covers'")).length) return;
+  const collections = await q<Collection>('select id,title,category,cover,sort as "order" from collections order by sort');
+  const media = await q<Media>('select id,kind,title,collection_id as collection,part,category,sort as "order",cover from media');
+  const covers = dress(collections, displayed(collections, media));
+  for (const [table, map] of [["collections", covers.collections], ["media", covers.media]] as const)
+    await q(`update ${table} t set cover=x.cover from jsonb_to_recordset($1::jsonb) as x(id text,cover text) where t.id=x.id`, [JSON.stringify([...map].map(([id, cover]) => ({ id, cover })))]);
+  await q("insert into settings (key,value) values ('covers','1') on conflict (key) do nothing");
 }
 
 /** Premier démarrage : la base reçoit le catalogue déjà analysé. */

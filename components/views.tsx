@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import type { Collection } from "@/lib/catalog-build.ts";
+import { alternate, HERO_PHOTOS, photo, photoOf } from "@/lib/covers.ts";
 import type { PublicMedia } from "@/lib/server/catalog.ts";
 import type { Doc } from "@/lib/server/content.ts";
 import type { Playlist } from "@/lib/server/me.ts";
@@ -11,7 +12,6 @@ import { usePlayer } from "./player.tsx";
 import { Bars, CollectionCard, Dialog, Empty, Fav, MediaCard, Pic, Rail, Track, useActions } from "./ui.tsx";
 import { Icon } from "./icons.tsx";
 
-const HERO = ["fakiha", "al-fatiha", "ibn-hanchir", "sourates", "khoutba"];
 const byName = (l: Collection[]) => [...l].sort((a, b) => a.title.localeCompare(b.title, "fr"));
 const SECTIONS = ["enseignements", "conferences", "gamou", "ziar", "khoutba", "archives", "videos"] as const;
 
@@ -24,18 +24,18 @@ function useLists() {
     const teach = catalog.media.filter((m) => m.kind === "audio" && ["enseignements", "khoutba"].includes(m.category) && m.duration > 300);
     const videos = catalog.media.filter((m) => m.kind === "video");
     const daily = media.get(config.dailyAudio) ?? teach[(config.day * 37) % Math.max(1, teach.length)];
-    const dailyVideo = media.get(config.dailyVideo) ?? videos[config.day % Math.max(1, videos.length)];
+    const dailyVideo = media.get(config.dailyVideo) ?? [0, 1, 2, 3].map((d) => videos[(config.day + d) % Math.max(1, videos.length)]).find((v) => v && photoOf(v.cover) !== photoOf(daily?.cover ?? ""));
     const going = get(recent.filter((p) => p.position > 5).map((p) => p.id));
     // Une carte par collection évite d'afficher dix fois la même série.
     const firsts = (list: PublicMedia[]) => { const seen = new Set<string>(); return list.filter((m) => !seen.has(m.collection) && seen.add(m.collection)); };
-    const newest = firsts([...catalog.media].sort((a, b) => b.addedAt.localeCompare(a.addedAt)));
+    const newest = alternate(firsts([...catalog.media].sort((a, b) => b.addedAt.localeCompare(a.addedAt))));
     const heard = new Set(recent.map((p) => p.id));
     const taste = new Map<string, number>();
     for (const m of get([...recent.map((p) => p.id), ...favoriteIds])) { taste.set(m.collection, (taste.get(m.collection) ?? 0) + 3); taste.set(m.category, (taste.get(m.category) ?? 0) + 1); }
     const personal = taste.size > 0;
     const score = (m: PublicMedia) => (taste.get(m.collection) ?? 0) + (taste.get(m.category) ?? 0) + (m.featured ? 2 : 0);
     const forYou = personal ? catalog.media.filter((m) => !heard.has(m.id) && score(m) > 0).sort((a, b) => score(b) - score(a)).slice(0, 60)
-      : firsts([...catalog.media.filter((m) => m.featured), ...catalog.media.slice(config.day % 40), ...catalog.media]);
+      : alternate(firsts([...catalog.media.filter((m) => m.featured), ...catalog.media.slice(config.day % 40), ...catalog.media]));
     return { daily, dailyVideo, going, newest, popular: get(catalog.popular), forYou, personal, get };
   }, [app]);
 }
@@ -47,11 +47,13 @@ export function SearchBox({ value, onChange, auto }: { value: string; onChange: 
 
 function Hero() {
   const app = useApp(), pl = usePlayer(), { t } = app;
-  const slides = HERO.map((id, i) => ({ c: app.collections.get(id), photo: `/assets/images/photo-${i + 1}.jpg` })).filter((s) => s.c);
+  const slides = Object.entries(HERO_PHOTOS).map(([id, n]) => ({ c: app.collections.get(id), photo: photo(n) })).filter((s) => s.c);
   const [i, setI] = useState(0);
   const [auto, setAuto] = useState(true);
   const [hold, setHold] = useState(false);
   const x = useRef(0);
+  const [turned, setTurned] = useState(false);
+  useEffect(() => { if (i) setTurned(true); }, [i]);
   useEffect(() => { if (matchMedia("(prefers-reduced-motion:reduce)").matches) setAuto(false); }, []);
   useEffect(() => { if (!auto || hold || slides.length < 2) return; const h = setTimeout(() => setI((n) => (n + 1) % slides.length), 7000); return () => clearTimeout(h); }, [i, auto, hold, slides.length]);
   if (!slides.length) return null;
@@ -60,7 +62,7 @@ function Hero() {
   return (
     <section className="hero" aria-roledescription="carousel" aria-label={t.heroKicker} onMouseEnter={() => setHold(true)} onMouseLeave={() => setHold(false)} onFocus={() => setHold(true)} onBlur={() => setHold(false)}
       onTouchStart={(e) => { x.current = e.touches[0].clientX; }} onTouchEnd={(e) => { const d = e.changedTouches[0].clientX - x.current; if (Math.abs(d) > 50) go(d < 0 === (app.lang !== "ar") ? 1 : -1); }}>
-      {slides.map((sl, n) => <div key={sl.photo} className={`photo${n === i ? " on" : ""}`}><Pic src={sl.photo} alt={n === i ? "Cheikh Abdoul Hamid Sarr" : ""} sizes="(max-width:900px) 100vw, 760px" priority={n === 0} /></div>)}
+      {slides.map((sl, n) => (turned ? [0, 1, slides.length - 1] : [0, 1]).includes((n - i + slides.length) % slides.length) && <div key={sl.photo} className={`photo${n === i ? " on" : ""}`}><Pic src={sl.photo} alt={n === i ? "Cheikh Abdoul Hamid Sarr" : ""} sizes="(max-width:900px) 100vw, 760px" priority={n === 0} /></div>)}
       <div className="copy" key={c.id}>
         <p>{t.heroKicker}</p><h1 dir="auto">{c.title}</h1>
         <p className="meta">{list.length} {t.items} · {longTime(list.reduce((a, m) => a + m.duration, 0), t)}</p>
@@ -99,7 +101,7 @@ export function Home({ docs }: { docs: Doc[] }) {
         {q.trim().length > 1 && <Suggest q={q} />}</form>
       <div className="dailies">{L.daily && <Daily m={L.daily} label={t.dailyAudio} />}{L.dailyVideo && <Daily m={L.dailyVideo} label={t.dailyVideo} />}</div>
       {rail(t.continueL, "reprendre", L.going, t.continueEmpty)}
-      <Rail title={t.collections} href="/bibliotheque">{bySize(catalog.collections).slice(0, 14).map((c) => <CollectionCard key={c.id} c={c} />)}</Rail>
+      <Rail title={t.collections} href="/bibliotheque">{alternate(bySize(catalog.collections).slice(0, 14)).map((c) => <CollectionCard key={c.id} c={c} />)}</Rail>
       {rail(t.newest, "nouveautes", L.newest)}
       {rail(t.popular, "plus-ecoutes", L.popular, t.popularEmpty)}
       {rail(L.personal ? t.forYou : t.toDiscover, "pour-vous", L.forYou)}
@@ -138,7 +140,7 @@ export function SearchView() {
   const ms = kind && kinds.includes(kind as never) ? all.filter((m) => m.category === kind) : all;
   return (
     <div className="page"><h1>{t.search}</h1><SearchBox value={q} onChange={setQ} auto />
-      {!dq ? <><h2>{t.browse}</h2><div className="tiles">{SECTIONS.map((k, i) => <Link key={k} href={`/section/${k}`}><Pic src={`/assets/images/photo-${(i % 5) + 1}.jpg`} sizes="260px" /><b>{t[k]}</b></Link>)}</div></>
+      {!dq ? <><h2>{t.browse}</h2><div className="tiles">{SECTIONS.map((k, i) => <Link key={k} href={`/section/${k}`}><Pic src={photo([4, 11, 2, 9, 8, 7, 6][i])} sizes="260px" /><b>{t[k]}</b></Link>)}</div></>
         : !all.length && !cs.length ? <Empty icon="search" text={`${t.noResult} « ${dq} »`}><p className="muted">{t.tryOther}</p><Link className="btn ghost" href="/bibliotheque">{t.collections}</Link></Empty>
         : <>
           <p className="muted" role="status">{all.length + cs.length} {t.results}</p>

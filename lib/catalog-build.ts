@@ -1,3 +1,4 @@
+import { PHOTO_IDS, photo } from "./covers.ts";
 import { createHash } from "node:crypto";
 import type { DriveEntry } from "./drive.ts";
 import { fileInfo, folderInfo, norm, slug, twinKey, type Category } from "./titles.ts";
@@ -12,7 +13,7 @@ export type Media = {
 /** Données strictement réservées au serveur. */
 export type Source = { ref: string; preview: [number, number][]; previewMode: "cut" | "window" };
 
-export const PHOTOS = [1, 2, 3, 4, 5].map((n) => `/assets/images/photo-${n}.jpg`);
+export const PHOTOS = [0, 1, 2].flatMap((frame) => PHOTO_IDS.map((n) => photo(n, frame)));
 export const MIME: Record<string, string> = {
   mp3: "audio/mpeg", m4a: "audio/mp4", wav: "audio/wav", mp4: "video/mp4", "3gpp": "audio/mp4", "3gp": "video/3gpp",
   wma: "audio/x-ms-wma", amr: "audio/amr", wmv: "video/x-ms-wmv", avi: "video/x-msvideo", flv: "video/x-flv",
