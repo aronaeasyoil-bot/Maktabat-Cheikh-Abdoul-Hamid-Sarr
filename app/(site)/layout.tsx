@@ -21,7 +21,7 @@ export async function generateMetadata(): Promise<Metadata> {
     applicationName: "Maktabat", manifest: "/manifest.webmanifest",
     icons: { icon: [{ url: "/favicon.svg", type: "image/svg+xml" }, { url: "/icon-192.png", sizes: "192x192" }], apple: "/apple-180.png" },
     appleWebApp: { capable: true, title: "Maktabat", statusBarStyle: "black-translucent" },
-    openGraph: { type: "website", siteName: "Maktabat", locale: "fr_SN", title: "Maktabat Cheikh Abdoul Hamid Sarr", description, images: [{ url: "/assets/images/photo-1.jpg", width: 1254, height: 1254 }] },
+    openGraph: { type: "website", siteName: "Maktabat", locale: "fr_SN", title: "Maktabat Cheikh Abdoul Hamid Sarr", description, images: [{ url: "/assets/images/partage.jpg", width: 1200, height: 630, type: "image/jpeg", alt: "Cheikh Abdoul Hamid Sarr" }] },
     twitter: { card: "summary_large_image" },
     robots: process.env.VERCEL_ENV === "preview" ? { index: false } : undefined,
   };
