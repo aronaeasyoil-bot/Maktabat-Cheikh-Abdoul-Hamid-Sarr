@@ -45,7 +45,7 @@ export async function activate(paymentId: string, by: string | null, tx?: string
     await q("insert into notifications (id,user_id,title,body,link) values ($1,$2,$3,$4,$5)", [uuid(), p.user_id, "Abonnement activé", `Votre paiement est vérifié. Accès complet jusqu'au ${until}.`, "/abonnement"]);
     return { email: u.email, until };
   });
-  if (done?.email) await sendMail(done.email, "Abonnement Maktabat activé", "Merci, votre abonnement est actif", `Vous avez accès à tous les audios et vidéos jusqu'au ${done.until}.`);
+  if (done?.email) await sendMail(done.email, "Abonnement Majalis Hamidiya activé", "Merci, votre abonnement est actif", `Vous avez accès à tous les audios et vidéos jusqu'au ${done.until}.`);
   return Boolean(done);
 }
 

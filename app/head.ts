@@ -10,11 +10,11 @@ var l=(c.match(/mk_lang=(ar|en|wo)/)||[])[1];if(l){d.lang=l;d.dir=l==='ar'?'rtl'
 export async function generateMetadata(): Promise<Metadata> {
   const description = DICTS.fr.tagline;
   return {
-    metadataBase: new URL(siteUrl()), title: { default: "Maktabat Cheikh Abdoul Hamid Sarr", template: "%s | Maktabat" }, description,
-    applicationName: "Maktabat", manifest: "/manifest.webmanifest",
+    metadataBase: new URL(siteUrl()), title: { default: "Majalis Hamidiya · Cheikh Abdoul Hamid Sarr", template: "%s | Majalis Hamidiya" }, description,
+    applicationName: "Majalis Hamidiya", manifest: "/manifest.webmanifest",
     icons: { icon: [{ url: "/favicon.svg", type: "image/svg+xml" }, { url: "/icon-192.png", sizes: "192x192" }], apple: "/apple-180.png" },
-    appleWebApp: { capable: true, title: "Maktabat", statusBarStyle: "black-translucent" },
-    openGraph: { type: "website", siteName: "Maktabat", locale: "fr_SN", title: "Maktabat Cheikh Abdoul Hamid Sarr", description, images: [{ url: "/assets/images/partage.jpg", width: 1200, height: 630, type: "image/jpeg", alt: "Cheikh Abdoul Hamid Sarr" }] },
+    appleWebApp: { capable: true, title: "Majalis", statusBarStyle: "black-translucent" },
+    openGraph: { type: "website", siteName: "Majalis Hamidiya", locale: "fr_SN", title: "Majalis Hamidiya · Cheikh Abdoul Hamid Sarr", description, images: [{ url: "/assets/images/partage.jpg", width: 1200, height: 630, type: "image/jpeg", alt: "Cheikh Abdoul Hamid Sarr" }] },
     twitter: { card: "summary_large_image" },
     robots: process.env.VERCEL_ENV === "preview" ? { index: false } : undefined,
   };

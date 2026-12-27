@@ -9,7 +9,7 @@ const find = async (p: P["params"]) => {
 };
 export async function generateMetadata({ params }: P) {
   const f = await find(params);
-  return f ? { title: f.m.title, description: f.m.description ?? `${f.m.title}, ${f.c.title}. À écouter sur la Maktabat Cheikh Abdoul Hamid Sarr.`, alternates: { canonical: `/ecouter/${f.m.id}` }, openGraph: { title: f.m.title, images: [f.m.cover] } } : {};
+  return f ? { title: f.m.title, description: f.m.description ?? `${f.m.title}, ${f.c.title}. À écouter sur Majalis Hamidiya.`, alternates: { canonical: `/ecouter/${f.m.id}` }, openGraph: { title: f.m.title, images: [f.m.cover] } } : {};
 }
 export const generateStaticParams = async () => [];
 export default async function Page({ params }: P) {
@@ -18,7 +18,7 @@ export default async function Page({ params }: P) {
   const { m, c } = f, url = siteUrl();
   const ld = {
     "@context": "https://schema.org", "@type": m.kind === "video" ? "VideoObject" : "AudioObject", name: m.title, description: `${m.title}, ${c.title}`, duration: `PT${Math.round(m.duration)}S`, uploadDate: m.addedAt,
-    thumbnailUrl: new URL(m.cover, url).href, url: `${url}/ecouter/${m.id}`, isAccessibleForFree: false, publisher: { "@type": "Organization", name: "Maktabat Cheikh Abdoul Hamid Sarr" },
+    thumbnailUrl: new URL(m.cover, url).href, url: `${url}/ecouter/${m.id}`, isAccessibleForFree: false, publisher: { "@type": "Organization", name: "Majalis Hamidiya · Cheikh Abdoul Hamid Sarr" },
   };
   return <><script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ld).replace(/</g, "\\u003c") }} /><MediaView id={m.id} /></>;
 }

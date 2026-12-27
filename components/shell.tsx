@@ -25,6 +25,8 @@ function useGuard() {
     return () => { document.removeEventListener("contextmenu", no); document.removeEventListener("dragstart", no); };
   }, []);
 }
+/** Nom du site, dans le style du logo officiel (conservé dans assets/images). */
+const Brand = () => <span className="brand" dir="ltr"><b>Majalis Hamidiya</b><small>Cheikh Abdoul Hamid Sarr</small></span>;
 export function ThemeToggle() {
   const { t } = useApp();
   return <div className="seg" role="group" aria-label={t.theme}><button className="only-light" onClick={() => setTheme("dark")}><Icon name="moon" size={18} />{t.dark}</button><button className="only-dark" onClick={() => setTheme("light")}><Icon name="sun" size={18} />{t.light}</button></div>;
@@ -75,7 +77,7 @@ function Frame({ children }: { children: React.ReactNode }) {
         <a className="skip" href="#contenu">{t.skip}</a>
         <header className="top">
           <button className="ib" onClick={menu} aria-label={t.menu} aria-expanded={drawer}><Icon name="menu" /></button>
-          <Link className="logo" href="/" aria-label={`Maktabat Cheikh Abdoul Hamid Sarr, ${t.home}`}><Image src="/assets/images/logo-officiel.jpg" alt="Maktabat Cheikh Abdoul Hamid Sarr" width={936} height={211} priority sizes="190px" /></Link>
+          <Link className="logo" href="/" aria-label={`Majalis Hamidiya · Cheikh Abdoul Hamid Sarr, ${t.home}`}><Brand /></Link>
           <Link className="login" href={logged ? "/profil" : "/connexion"}><Icon name="user" size={20} /><span>{logged ? me.user!.name.split(" ")[0] : ready ? t.login : ""}</span>{unread > 0 && <i aria-label={`${unread} ${t.notifications}`}>{unread}</i>}</Link>
         </header>
         <nav className="side-nav" aria-label={t.menu}><Nav /></nav>
@@ -100,7 +102,7 @@ export function Entry({ children, ...p }: { accounts: boolean; config: Config; c
   useGuard();
   return (
     <AppProvider {...p} catalog={EMPTY}>
-      <div className="entry"><header><span className="logo"><Image src="/assets/images/logo-officiel.jpg" alt="Maktabat Cheikh Abdoul Hamid Sarr" width={936} height={211} priority sizes="190px" /></span><LangSelect /></header>
+      <div className="entry"><header><span className="logo"><Brand /></span><LangSelect /></header>
         <main id="contenu"><Image className="portrait" src="/assets/images/partage.jpg" alt="Cheikh Abdoul Hamid Sarr" width={1200} height={630} priority sizes="(max-width:480px) 100vw, 440px" />{children}</main></div>
     </AppProvider>
   );

@@ -1,4 +1,4 @@
-# Maktabat Cheikh Abdoul Hamid Sarr
+# Majalis Hamidiya · Cheikh Abdoul Hamid Sarr
 
 Plateforme d'écoute des enseignements : Next.js, React, TypeScript et Postgres, hébergée sur Vercel.
 
