@@ -1,5 +1,5 @@
 // Hors ligne : fichiers statiques et page de secours. Jamais les médias ni les données privées.
-const V = "mk-2", OFFLINE = "/hors-ligne.html";
+const V = "mk-3", OFFLINE = "/hors-ligne.html";
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(V).then((c) => c.addAll([OFFLINE, "/icon-192.png"])).then(() => self.skipWaiting())); });
 self.addEventListener("activate", (e) => { e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((x) => x !== V).map((x) => caches.delete(x)))).then(() => self.clients.claim())); });
 self.addEventListener("fetch", (e) => {

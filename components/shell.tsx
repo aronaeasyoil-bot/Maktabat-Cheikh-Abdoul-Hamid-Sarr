@@ -26,7 +26,7 @@ function useGuard() {
   }, []);
 }
 /** Nom du site, dans le style du logo officiel (conservé dans assets/images). */
-const Brand = () => <span className="brand" dir="ltr"><b>Majalis Hamidiya</b><small>Cheikh Abdoul Hamid Sarr</small></span>;
+const Brand = () => <span className="brand" dir="ltr"><b>Nafahat Hamidiya</b><small>Cheikh Abdoul Hamid Sarr</small></span>;
 export function ThemeToggle() {
   const { t } = useApp();
   return <div className="seg" role="group" aria-label={t.theme}><button className="only-light" onClick={() => setTheme("dark")}><Icon name="moon" size={18} />{t.dark}</button><button className="only-dark" onClick={() => setTheme("light")}><Icon name="sun" size={18} />{t.light}</button></div>;
@@ -77,7 +77,7 @@ function Frame({ children }: { children: React.ReactNode }) {
         <a className="skip" href="#contenu">{t.skip}</a>
         <header className="top">
           <button className="ib" onClick={menu} aria-label={t.menu} aria-expanded={drawer}><Icon name="menu" /></button>
-          <Link className="logo" href="/" aria-label={`Majalis Hamidiya · Cheikh Abdoul Hamid Sarr, ${t.home}`}><Brand /></Link>
+          <Link className="logo" href="/" aria-label={`Nafahat Hamidiya · Cheikh Abdoul Hamid Sarr, ${t.home}`}><Brand /></Link>
           <Link className="login" href={logged ? "/profil" : "/connexion"}><Icon name="user" size={20} /><span>{logged ? me.user!.name.split(" ")[0] : ready ? t.login : ""}</span>{unread > 0 && <i aria-label={`${unread} ${t.notifications}`}>{unread}</i>}</Link>
         </header>
         <nav className="side-nav" aria-label={t.menu}><Nav /></nav>

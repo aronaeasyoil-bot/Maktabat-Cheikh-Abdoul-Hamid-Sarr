@@ -201,7 +201,7 @@ function useEngine() {
     if (!("mediaSession" in navigator) || !current) return;
     const ms = navigator.mediaSession;
     ms.metadata = new MediaMetadata({
-      title: current.title, artist: app.collections.get(current.collection)?.title ?? "Majalis Hamidiya", album: "Majalis Hamidiya · Cheikh Abdoul Hamid Sarr",
+      title: current.title, artist: app.collections.get(current.collection)?.title ?? "Nafahat Hamidiya", album: "Nafahat Hamidiya · Cheikh Abdoul Hamid Sarr",
       artwork: [{ src: new URL(current.cover, location.href).href, sizes: "1254x1254", type: "image/jpeg" }],
     });
     const set = (a: MediaSessionAction, f: MediaSessionActionHandler) => { try { ms.setActionHandler(a, f); } catch {} };
