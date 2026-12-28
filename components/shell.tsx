@@ -10,7 +10,7 @@ import { PlayerProvider, usePlayer } from "./player.tsx";
 import { FullPlayer, Gate, PlayerBar } from "./player-ui.tsx";
 import { ActionsProvider } from "./ui.tsx";
 import { Icon } from "./icons.tsx";
-import { useContact, WaIcon, WhatsAppButton } from "./whatsapp.tsx";
+import { useContact, WaIcon, WhatsAppRound } from "./whatsapp.tsx";
 
 export const setPref = (k: string, v: string) => { document.cookie = `${k}=${v};path=/;max-age=31536000;samesite=lax`; };
 export function setTheme(v: "dark" | "light") {
@@ -86,7 +86,8 @@ function Frame({ children }: { children: React.ReactNode }) {
           <button className="veil" onClick={() => setDrawer(false)} aria-label={t.close} tabIndex={-1} />
           <nav aria-label={t.menu}><button className="ib" onClick={() => setDrawer(false)} aria-label={t.close}><Icon name="x" /></button><Nav onGo={() => setDrawer(false)} /><div className="prefs"><ThemeToggle /><LangSelect /></div></nav>
         </div>
-        <main id="contenu" tabIndex={-1}>{children}<footer className="foot"><WhatsAppButton /><p>{t.tagline}</p></footer></main>
+        <main id="contenu" tabIndex={-1}>{children}<footer className="foot"><p>{t.tagline}</p></footer></main>
+        <WhatsAppRound />
         <PlayerBar />
         <nav className="tabs" aria-label="Navigation">{TABS.map(([h, i, k]) => { const on = h === "/" ? path === "/" : path.startsWith(h); return <Link key={h} href={h} aria-current={on ? "page" : undefined}><Icon name={i} size={23} fill={on && (i === "heart")} /><span>{t[k]}</span></Link>; })}</nav>
       </div>
@@ -105,7 +106,7 @@ export function Entry({ children, ...p }: { accounts: boolean; config: Config; c
   return (
     <AppProvider {...p} catalog={EMPTY}>
       <div className="entry"><header><span className="logo"><Brand /></span><LangSelect /></header>
-        <main id="contenu"><Image className="portrait" src="/assets/images/partage.jpg" alt="Cheikh Abdoul Hamid Sarr" width={1200} height={630} priority sizes="(max-width:480px) 100vw, 440px" />{children}{path !== "/mot-de-passe-oublie" && <footer className="foot"><WhatsAppButton /></footer>}</main></div>
+        <main id="contenu"><Image className="portrait" src="/assets/images/partage.jpg" alt="Cheikh Abdoul Hamid Sarr" width={1200} height={630} priority sizes="(max-width:480px) 100vw, 440px" />{children}</main>{path !== "/mot-de-passe-oublie" && <WhatsAppRound />}</div>
     </AppProvider>
   );
 }

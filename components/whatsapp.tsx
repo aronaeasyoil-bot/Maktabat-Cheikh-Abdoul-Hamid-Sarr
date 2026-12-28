@@ -8,6 +8,11 @@ export function useContact(message = "") {
   const { config } = useApp();
   return config.whatsapp ? { wa: true, href: `https://wa.me/${config.whatsapp.replace(/\D/g, "")}${message ? `?text=${encodeURIComponent(message)}` : ""}` } : { wa: false, href: `mailto:${config.supportEmail}${message ? `?subject=${encodeURIComponent(message)}` : ""}` };
 }
+/** Bouton rond toujours visible en bas de l'écran, au-dessus du lecteur et des onglets. */
+export function WhatsAppRound() {
+  const { t } = useApp(), c = useContact();
+  return c.wa ? <a className="wa-round" href={c.href} target="_blank" rel="noreferrer" aria-label={t.whatsapp} title={t.whatsapp}><WaIcon size={32} /></a> : null;
+}
 export function WhatsAppButton({ message }: { message?: string }) {
   const { t, config } = useApp(), c = useContact(message);
   return c.wa ? <a className="btn wa" href={c.href} target="_blank" rel="noreferrer"><WaIcon size={24} /><span>{t.whatsapp}<small dir="ltr">{config.whatsapp}</small></span></a> : null;
