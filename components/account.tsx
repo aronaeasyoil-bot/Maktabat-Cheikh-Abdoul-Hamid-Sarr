@@ -8,6 +8,7 @@ import { useApp } from "./app.tsx";
 import { Track } from "./ui.tsx";
 import { LangSelect, ThemeToggle } from "./shell.tsx";
 import { Icon } from "./icons.tsx";
+import { WhatsAppButton } from "./whatsapp.tsx";
 
 export function Field({ label, hint, ...p }: { label: string; hint?: string } & React.InputHTMLAttributes<HTMLInputElement>) {
   return <label className="field"><span>{label}</span><input {...p} />{hint && <small>{hint}</small>}</label>;
@@ -54,7 +55,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" | "forgot" | "rese
   return (
     <div className="page auth"><h1>{title}</h1>{mode === "signup" && <p className="muted">{t.signupText}</p>}
       {!app.me.accounts ? <><p className="notice">{t.accountsSoon}</p><Link className="btn ghost" href="/">{t.home}</Link></>
-        : mode === "forgot" && !app.config.mail ? <><p className="notice">{t.forgotText}</p><a className="btn" href={`mailto:${app.config.supportEmail}?subject=${encodeURIComponent(t.forgot)}`}>{t.contact}</a><Link className="link" href="/connexion">{t.signIn}</Link></>
+        : mode === "forgot" && !app.config.mail ? <><p className="notice">{t.forgotText}</p>{app.config.whatsapp ? <WhatsAppButton message={`Nafahat Hamidiya : ${t.forgot}`} /> : <a className="btn" href={`mailto:${app.config.supportEmail}?subject=${encodeURIComponent(t.forgot)}`}>{t.contact}</a>}<Link className="link" href="/connexion">{t.signIn}</Link></>
         : done ? <><p className="notice" role="status">{done}</p><Link className="btn" href="/connexion">{t.signIn}</Link></>
         : <form onSubmit={submit}>
           {mode === "signup" && <Names />}

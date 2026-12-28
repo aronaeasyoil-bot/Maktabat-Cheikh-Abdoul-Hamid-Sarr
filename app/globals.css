@@ -124,3 +124,5 @@ img,video,a:has(img),button:has(img){-webkit-touch-callout:none;-webkit-user-sel
 .brand{display:grid;justify-items:center;gap:3px;color:#b80000;line-height:1;white-space:nowrap;padding:2px 1px}.brand b{font:700 17px/1 Georgia,"Times New Roman",serif;font-variant:small-caps;letter-spacing:.2px}.brand small{font:400 9.5px/1 Georgia,"Times New Roman",serif;color:#222}
 @media(min-width:960px){.brand b{font-size:21px}.brand small{font-size:11px}}
 @media(max-width:380px){.top{grid-template-columns:44px auto minmax(0,1fr)}.brand b{font-size:15px}.brand small{font-size:8.5px}.login span{min-width:0}}
+
+.btn.wa{background:#0b7a3b;min-height:58px;gap:12px;text-align:start;line-height:1.25}.btn.wa small{display:block;color:#fff;font-weight:600;font-size:13px}[dir=rtl] .btn.wa small{text-align:right}.foot .wa{margin-bottom:18px}.entry .foot{margin-top:0;padding:26px 18px}.entry .foot .wa{margin:0}

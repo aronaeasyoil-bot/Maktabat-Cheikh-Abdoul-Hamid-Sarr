@@ -10,6 +10,7 @@ import { PlayerProvider, usePlayer } from "./player.tsx";
 import { FullPlayer, Gate, PlayerBar } from "./player-ui.tsx";
 import { ActionsProvider } from "./ui.tsx";
 import { Icon } from "./icons.tsx";
+import { useContact, WaIcon, WhatsAppButton } from "./whatsapp.tsx";
 
 export const setPref = (k: string, v: string) => { document.cookie = `${k}=${v};path=/;max-age=31536000;samesite=lax`; };
 export function setTheme(v: "dark" | "light") {
@@ -40,7 +41,7 @@ const TABS = [["/", "home", "home"], ["/recherche", "search", "search"], ["/bibl
 const MORE = [["conferences", "conferences"], ["enseignements", "enseignements"], ["gamou", "gamou"], ["ziar", "ziar"], ["khoutba", "khoutba"], ["archives", "archives"], ["videos", "videos"]] as const;
 
 function Nav({ onGo }: { onGo?: () => void }) {
-  const { t, config } = useApp(), path = usePathname();
+  const { t } = useApp(), path = usePathname(), contact = useContact();
   const item = (href: string, icon: string, label: string) => <Link key={href} href={href} onClick={onGo} title={label} aria-current={path === href ? "page" : undefined}><Icon name={icon} /><span>{label}</span></Link>;
   return (
     <>
@@ -50,7 +51,7 @@ function Nav({ onGo }: { onGo?: () => void }) {
       {item("/documents", "book", t.digital)}
       <hr />
       {item("/abonnement", "check", t.subscription)}
-      <a href={`mailto:${config.supportEmail}`} title={t.contact}><Icon name="mail" /><span>{t.contact}</span></a>
+      <a href={contact.href} title={t.contact} {...(contact.wa ? { target: "_blank", rel: "noreferrer" } : {})}>{contact.wa ? <WaIcon /> : <Icon name="mail" />}<span>{t.contact}</span></a>
     </>
   );
 }
@@ -85,7 +86,7 @@ function Frame({ children }: { children: React.ReactNode }) {
           <button className="veil" onClick={() => setDrawer(false)} aria-label={t.close} tabIndex={-1} />
           <nav aria-label={t.menu}><button className="ib" onClick={() => setDrawer(false)} aria-label={t.close}><Icon name="x" /></button><Nav onGo={() => setDrawer(false)} /><div className="prefs"><ThemeToggle /><LangSelect /></div></nav>
         </div>
-        <main id="contenu" tabIndex={-1}>{children}<footer className="foot"><p>{t.tagline}</p></footer></main>
+        <main id="contenu" tabIndex={-1}>{children}<footer className="foot"><WhatsAppButton /><p>{t.tagline}</p></footer></main>
         <PlayerBar />
         <nav className="tabs" aria-label="Navigation">{TABS.map(([h, i, k]) => { const on = h === "/" ? path === "/" : path.startsWith(h); return <Link key={h} href={h} aria-current={on ? "page" : undefined}><Icon name={i} size={23} fill={on && (i === "heart")} /><span>{t[k]}</span></Link>; })}</nav>
       </div>
@@ -100,10 +101,11 @@ const EMPTY = { media: [], collections: [] } as unknown as Catalog;
 /** Cadre des pages d'inscription et de connexion : logo, langue, photo, formulaire. */
 export function Entry({ children, ...p }: { accounts: boolean; config: Config; children: React.ReactNode }) {
   useGuard();
+  const path = usePathname();
   return (
     <AppProvider {...p} catalog={EMPTY}>
       <div className="entry"><header><span className="logo"><Brand /></span><LangSelect /></header>
-        <main id="contenu"><Image className="portrait" src="/assets/images/partage.jpg" alt="Cheikh Abdoul Hamid Sarr" width={1200} height={630} priority sizes="(max-width:480px) 100vw, 440px" />{children}</main></div>
+        <main id="contenu"><Image className="portrait" src="/assets/images/partage.jpg" alt="Cheikh Abdoul Hamid Sarr" width={1200} height={630} priority sizes="(max-width:480px) 100vw, 440px" />{children}{path !== "/mot-de-passe-oublie" && <footer className="foot"><WhatsAppButton /></footer>}</main></div>
     </AppProvider>
   );
 }

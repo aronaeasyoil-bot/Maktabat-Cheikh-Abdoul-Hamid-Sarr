@@ -4,6 +4,7 @@ import { ApiError, db, query } from "@/lib/server/db.ts";
 import { body, email, guard, json, opt, safeUrl, sameOrigin, siteUrl, str } from "@/lib/server/http.ts";
 import { hasMail } from "@/lib/server/mail.ts";
 import { activate, hasWaveApi } from "@/lib/server/pay.ts";
+import { phoneOf } from "@/lib/server/phone.ts";
 import { hasR2 } from "@/lib/server/r2.ts";
 import { syncDrive } from "@/lib/server/sync.ts";
 import { CATEGORIES, slug } from "@/lib/titles.ts";
@@ -130,7 +131,7 @@ export const POST = (req: Request, { params }: Ctx) => guard(async () => {
       return json({ url: `${siteUrl()}/reinitialiser#${token}` });
     }
     case "settings-save": {
-      const s = { price: String(int(b.price, 100000)), supportEmail: email(b.supportEmail), waveQr: safeUrl(b.waveQr) ?? "", wavePhone: opt(b.wavePhone, 30) ?? "", dailyAudio: opt(b.dailyAudio, 12) ?? "", dailyVideo: opt(b.dailyVideo, 12) ?? "", openAccess: b.openAccess ? "1" : "" };
+      const s = { price: String(int(b.price, 100000)), supportEmail: email(b.supportEmail), whatsapp: opt(b.whatsapp, 30) ? phoneOf(b.whatsapp, "SN").show : "", waveQr: safeUrl(b.waveQr) ?? "", wavePhone: opt(b.wavePhone, 30) ?? "", dailyAudio: opt(b.dailyAudio, 12) ?? "", dailyVideo: opt(b.dailyVideo, 12) ?? "", openAccess: b.openAccess ? "1" : "" };
       if (Number(s.price) < 1) throw new ApiError(400, "invalid_number");
       for (const [k, v] of Object.entries(s)) await query("insert into settings (key,value) values ($1,$2) on conflict (key) do update set value=excluded.value", [k, v]);
       break;
