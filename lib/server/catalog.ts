@@ -14,7 +14,7 @@ const bundled = () => (cache.__bundled ??= bundledCatalog());
 
 /** Données publiques gardées en mémoire par l'hébergeur : la base n'est relue que toutes les 5 minutes, ou après une modification. */
 const LIFE = 300;
-export const keep = <T,>(name: string, fn: () => Promise<T>) => unstable_cache(fn, ["mk3", name, String(hasDatabase())], { revalidate: LIFE, tags: ["public"] });
+export const keep = <T,>(name: string, fn: () => Promise<T>) => unstable_cache(fn, ["mk4", name, String(hasDatabase())], { revalidate: LIFE, tags: ["public"] });
 export const refreshCatalog = () => { revalidateTag("public", { expire: 0 }); revalidatePath("/", "layout"); };
 export const getCatalog = keep("catalog", load);
 async function load(): Promise<Catalog> {
@@ -51,7 +51,7 @@ export async function getSource(id: string): Promise<(Source & { bytes: number; 
   return m && c.sources[id] ? { ...c.sources[id], bytes: m.bytes, mime: m.mime, duration: m.duration, premium: false } : null;
 }
 
-export const DEFAULTS = { price: "500", supportEmail: "contact@maktabatchs.org", whatsapp: "+221 77 310 16 95", waveQr: "", wavePhone: "", dailyAudio: "", dailyVideo: "", openAccess: "", freeMinute: "" };
+export const DEFAULTS = { price: "2000", supportEmail: "contact@maktabatchs.org", whatsapp: "+221 77 310 16 95", waveQr: "", wavePhone: "", dailyAudio: "", dailyVideo: "", openAccess: "", limited: "1" };
 export type Settings = typeof DEFAULTS;
 /** Réglages relus en direct : utilisés pour l'accès aux médias et les paiements. */
 export async function getSettings(): Promise<Settings> {
@@ -64,6 +64,6 @@ export const publicConfig = keep("config", async () => {
   const s = await getSettings();
   return {
     price: Number(s.price), pay: hasWaveApi() ? "wave" as const : s.waveQr || s.wavePhone ? "qr" as const : null, waveQr: s.waveQr, wavePhone: s.wavePhone, mail: hasMail(),
-    supportEmail: s.supportEmail, whatsapp: s.whatsapp, dailyAudio: s.dailyAudio, dailyVideo: s.dailyVideo, open: s.openAccess === "1", free: s.freeMinute === "1",
+    supportEmail: s.supportEmail, whatsapp: s.whatsapp, dailyAudio: s.dailyAudio, dailyVideo: s.dailyVideo, open: s.openAccess === "1", limited: s.limited === "1",
   };
 });

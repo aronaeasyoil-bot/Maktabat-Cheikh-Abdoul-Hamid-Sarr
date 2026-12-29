@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import type { DriveEntry } from "./drive.ts";
 import { fileInfo, folderInfo, norm, slug, twinKey, type Category } from "./titles.ts";
 
-export type Collection = { id: string; title: string; category: Category; cover: string; order: number; description?: string; /** Réservée aux abonnés. */ premium?: boolean };
+export type Collection = { id: string; title: string; category: Category; cover: string; order: number; description?: string; /** Réservée aux abonnés, sans extrait. */ premium?: boolean };
 export type MediaStatus = "ready" | "convert" | "hidden";
 export type Media = {
   id: string; kind: "audio" | "video"; title: string; collection: string; category: Category; order: number;

@@ -6,7 +6,7 @@ import type { Me, Playlist } from "@/lib/server/me.ts";
 import { buildIndex, searchIndex } from "@/lib/search.ts";
 import { DICTS, isLang, type Dict, type Lang } from "@/lib/i18n.ts";
 
-export type Config = { price: number; pay: "wave" | "qr" | null; waveQr: string; wavePhone: string; mail: boolean; supportEmail: string; whatsapp: string; dailyAudio: string; dailyVideo: string; open: boolean; free: boolean; day: number };
+export type Config = { price: number; pay: "wave" | "qr" | null; waveQr: string; wavePhone: string; mail: boolean; supportEmail: string; whatsapp: string; dailyAudio: string; dailyVideo: string; open: boolean; limited: boolean; day: number };
 type Local = Pick<Me, "favorites" | "progress" | "playlists">;
 const EMPTY: Local = { favorites: [], progress: [], playlists: [] };
 const KEY = "mk_library";
@@ -119,7 +119,7 @@ function useAppValue(p: { catalog: Catalog; accounts: boolean; config: Config })
   const premium = config.open || me.full || subscribed(me);
   const reserved = (id: string) => Boolean(maps.collections.get(maps.media.get(id)?.collection ?? "")?.premium);
   return {
-    catalog, lang, t, ready, ...maps, me, setMe, logged, premium, reserved, /** S'écoute en entier. */ whole: (id: string) => premium || !reserved(id), /** Rien à écouter sans abonnement. */ locked: (id: string) => !premium && !config.free && reserved(id),
+    catalog, lang, t, ready, ...maps, me, setMe, logged, premium, reserved, /** S'écoute en entier. */ whole: (id: string) => premium || (!config.limited && !reserved(id)), /** Rien à écouter sans abonnement. */ locked: (id: string) => !premium && reserved(id),
     premiumList: catalog.collections.filter((c) => c.premium), subscribed: subscribed(me), config, favorites, progress, recent: lib.progress, favoriteIds: lib.favorites, playlists: lib.playlists,
     toggleFavorite, saveProgress, clearHistory, createPlaylist, setPlaylist, deletePlaylist, reload, signedIn, signOut, say, err, toast, call,
   };

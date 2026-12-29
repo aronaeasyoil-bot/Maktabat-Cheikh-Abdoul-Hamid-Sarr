@@ -12,18 +12,17 @@ export const maxDuration = 60;
 /** Chaque réponse est courte : le navigateur redemande la suite, l'accès est donc revérifié en continu. */
 const CHUNK = 3 * 1024 * 1024;
 
-/** Les inscrits écoutent tout, sauf les collections premium, réservées à l'administrateur, aux accès offerts et aux abonnés. Répond faux si seule la première minute est permise. */
+/** Écoute complète : administrateur, accès offerts et abonnés. Les autres inscrits ont un extrait (réponse faux), et rien pour les collections premium. */
 async function allowed(id: string, premium: boolean): Promise<boolean> {
   if (await currentUser("admin")) return true;
   const u = await currentUser();
   if (!u) throw new ApiError(401, "login_required");
   // Au plus 60 contenus différents par heure : largement assez pour écouter, pas pour aspirer la bibliothèque.
   if ((await limit(`stream:${id}`, 1e9, 3600, u.id)) === 1) await limit("stream-new", 60, 3600, u.id);
-  if (!premium) return true;
-  const s = await getSettings(); // phase d'essai et minute gratuite se règlent dans l'administration
+  const s = await getSettings(); // phase d'essai et limite d'écoute se règlent dans l'administration
   if (s.openAccess === "1" || (await hasFullAccess(u))) return true;
-  if (s.freeMinute !== "1") throw new ApiError(403, "premium_required");
-  return false;
+  if (premium) throw new ApiError(403, "premium_required");
+  return s.limited !== "1";
 }
 
 export function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -38,7 +37,7 @@ export function GET(req: Request, { params }: { params: Promise<{ id: string }> 
     if (full && src.ref.startsWith("r2:"))
       return new Response(null, { status: 302, headers: { location: presign("GET", src.ref.slice(3), Math.min(6 * 3600, Math.ceil(src.duration * 1.5) + 1800)), "cache-control": "no-store" } });
 
-    // Sans abonnement, seuls les octets de la première minute existent pour le client.
+    // Sans abonnement, seuls les octets de l'extrait existent pour le client.
     const total = !full && src.previewMode === "cut" ? src.preview[0][1] + 1 : src.bytes;
     const windows = full ? [[0, src.bytes - 1]] : src.preview;
     const m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.get("range") ?? "bytes=0-");

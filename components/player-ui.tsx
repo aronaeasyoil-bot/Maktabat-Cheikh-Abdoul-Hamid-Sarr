@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { PREVIEW_SECONDS } from "@/lib/preview.ts";
 import { clock, useApp } from "./app.tsx";
 import { usePlayer, useTime } from "./player.tsx";
 import { Bars, Dialog, Fav, Pic, useActions } from "./ui.tsx";
@@ -11,7 +12,7 @@ function Seek({ thin }: { thin?: boolean }) {
   const [drag, setDrag] = useState<number | null>(null);
   if (!m) return null;
   const v = Math.min(drag ?? time, m.duration);
-  const style = { "--p": `${(v / m.duration) * 100}%`, "--f": whole(m.id) ? "100%" : `${(60 / m.duration) * 100}%` } as React.CSSProperties;
+  const style = { "--p": `${(v / m.duration) * 100}%`, "--f": whole(m.id) ? "100%" : `${(PREVIEW_SECONDS / m.duration) * 100}%` } as React.CSSProperties;
   return (
     <div className={`seek${thin ? " thin" : ""}`} dir="ltr">
       <span>{clock(v)}</span>
@@ -136,11 +137,11 @@ export function FullPlayer() {
 }
 
 export function Gate() {
-  const p = usePlayer(), { t, logged, config } = useApp(), locked = !config.free;
+  const p = usePlayer(), { t, logged, config } = useApp(), locked = p.gate === "locked";
   const go = () => { p.setGate(false); p.setExpanded(false); };
   return (
-    <Dialog open={p.gate} onClose={() => p.setGate(false)} title={locked ? t.premiumT : t.previewOver}>
-      <div className="gate"><p>{locked ? t.lockedText : t.previewText}</p>
+    <Dialog open={Boolean(p.gate)} onClose={() => p.setGate(false)} title={locked ? t.premiumT : t.previewOver}>
+      <div className="gate"><p>{locked ? t.lockedText : t.previewText}</p><p className="price"><b>{config.price}</b> {t.perMonth}</p>
         {logged ? <Link className="btn wide" href="/abonnement" onClick={go}>{t.subscribe}</Link> : <><Link className="btn wide" href="/inscription?suite=/abonnement" onClick={go}>{t.signUp}</Link><Link className="btn ghost wide" href="/connexion?suite=/abonnement" onClick={go}>{t.signIn}</Link></>}
         {!locked && <button className="link" onClick={() => { p.setGate(false); p.next(); }}>{t.otherPreview}</button>}</div>
     </Dialog>

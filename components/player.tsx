@@ -1,8 +1,9 @@
 "use client";
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { PREVIEW_SECONDS } from "@/lib/preview.ts";
 import { call, useApp } from "./app.tsx";
 
-const FREE = 60;
+const FREE = PREVIEW_SECONDS;
 type Repeat = "off" | "all" | "one";
 type Queue = { ids: string[]; index: number; plain: string[] | null };
 type Sleep = { until: number } | "track" | null;
@@ -24,7 +25,7 @@ function useEngine() {
   const [muted, setMuted] = useState(false);
   const [canVolume, setCanVolume] = useState(false);
   const [sleep, setSleep] = useState<Sleep>(null);
-  const [gate, setGate] = useState(false);
+  const [gate, setGate] = useState<false | "locked" | "preview">(false);
   const [failed, setFailed] = useState(false);
   const [expanded, setExpanded] = useState(false);
 
@@ -57,7 +58,7 @@ function useEngine() {
   const start = useCallback((ids: string[], index = 0, shuffled = false) => {
     if (!ids.length) return;
     if (shuffled) { const open = ids.filter((id) => !shut(id)); if (open.length) { ids = open; index = 0; } }
-    if (shut(ids[index])) return setGate(true);
+    if (shut(ids[index])) return setGate("locked");
     const from = ids[index];
     ids = ids.filter((id) => !shut(id)); // la lecture automatique passe les contenus réservés
     index = ids.indexOf(from);
@@ -70,7 +71,7 @@ function useEngine() {
   const jump = useCallback((index: number) => {
     const q = { ...live.current.queue, index };
     if (!q.ids[index]) return;
-    if (shut(q.ids[index])) return setGate(true);
+    if (shut(q.ids[index])) return setGate("locked");
     setQueue(q); live.current.queue = q;
     load(q.ids[index], true, undefined);
   }, [load]);
@@ -83,7 +84,7 @@ function useEngine() {
     const L = live.current, el = elOf(L.current?.kind);
     if (!L.current || !el) return;
     if (!el.paused) return el.pause();
-    if (!L.app.whole(L.current.id) && el.currentTime >= FREE - 0.5) return setGate(true);
+    if (!L.app.whole(L.current.id) && el.currentTime >= FREE - 0.5) return setGate("preview");
     if (!el.src || el.error) return load(L.current.id, true, el.currentTime || undefined);
     setWaiting(el.readyState < 3);
     el.play().catch(() => {});
@@ -92,7 +93,7 @@ function useEngine() {
     const L = live.current, el = elOf(L.current?.kind);
     if (!L.current || !el) return;
     s = Math.max(0, Math.min(s, L.current.duration - 1));
-    if (!L.app.whole(L.current.id) && s >= FREE) { el.pause(); setGate(true); return; }
+    if (!L.app.whole(L.current.id) && s >= FREE) { el.pause(); setGate("preview"); return; }
     if (el.readyState) el.currentTime = s; else L.start = s;
     L.last = s; setTime(s);
   }, []);
@@ -113,7 +114,7 @@ function useEngine() {
     const L = live.current;
     const els = [audio.current!, video.current!];
     const mine = (e: Event) => e.currentTarget === elOf(L.current?.kind);
-    const stop = (el: HTMLMediaElement) => { el.pause(); setGate(true); setWaiting(false); if (L.current) L.app.saveProgress(L.current.id, 0); };
+    const stop = (el: HTMLMediaElement) => { el.pause(); setGate("preview"); setWaiting(false); if (L.current) L.app.saveProgress(L.current.id, 0); };
     const on: Record<string, (e: Event) => void> = {
       loadedmetadata: (e) => { const el = e.currentTarget as HTMLMediaElement; if (mine(e) && L.start) el.currentTime = L.start; el.playbackRate = L.rate; },
       timeupdate: (e) => {
@@ -190,7 +191,7 @@ function useEngine() {
     if (was.current === app.premium) return;
     was.current = app.premium;
     const L = live.current, el = elOf(L.current?.kind);
-    if (L.current && el && app.reserved(L.current.id)) load(L.current.id, app.premium && !el.paused, app.premium ? el.currentTime : 0);
+    if (L.current && el) load(L.current.id, app.premium && !el.paused, app.premium ? el.currentTime : 0);
   }, [app.premium, load]);
   // Pas d'abonnement : le lecteur se vide et la proposition s'affiche si la personne avait demandé une écoute.
   useEffect(() => {
@@ -198,9 +199,9 @@ function useEngine() {
     if (!app.ready || !L.current || !app.locked(L.current.id)) return;
     for (const el of [audio.current, video.current]) if (el) { el.pause(); el.removeAttribute("src"); el.load(); }
     setQueue(NONE); L.queue = NONE; L.loaded = "";
-    setPlaying(false); setWaiting(false); setFailed(false); setExpanded(false); setGate(L.asked);
+    setPlaying(false); setWaiting(false); setFailed(false); setExpanded(false); setGate(L.asked && "locked");
     L.asked = false;
-  }, [app.ready, app.premium, app.config.free, current]);
+  }, [app.ready, app.premium, app.config.limited, current]);
   // Le compte arrive juste après la page : on rejoint la position enregistrée, même si l'écoute vient de commencer.
   useEffect(() => {
     const L = live.current, el = elOf(L.current?.kind), at = L.current ? L.app.progress.get(L.current.id) ?? 0 : 0;
@@ -282,7 +283,7 @@ function useEngine() {
       return { ids: [...q.ids.slice(0, q.index + 1), ...mix(q.ids.slice(q.index + 1))], index: q.index, plain: q.ids };
     }),
     add: (id: string, soon: boolean) => {
-      if (shut(id)) return setGate(true);
+      if (shut(id)) return setGate("locked");
       if (live.current.queue.index < 0) return start([id]);
       setQueue((q) => { const ids = [...q.ids]; ids.splice(soon ? q.index + 1 : ids.length, 0, id); return { ...q, ids, plain: q.plain ? [...q.plain, id] : null }; });
     },

@@ -1,5 +1,7 @@
+import { PREVIEW_SECONDS } from "./preview.ts";
+
 /**
- * Lecture des vraies durées et calcul de la fenêtre gratuite de 60 secondes,
+ * Lecture des vraies durées et calcul de l'extrait offert,
  * à partir de quelques octets du fichier (aucun téléchargement complet).
  */
 export type ReadRange = (start: number, end: number) => Promise<Uint8Array>;
@@ -13,7 +15,6 @@ export type Probe = {
   codecOk: boolean;
 };
 
-export const PREVIEW_SECONDS = 60;
 const u32 = (b: Uint8Array, o: number) => ((b[o] << 24) | (b[o + 1] << 16) | (b[o + 2] << 8) | b[o + 3]) >>> 0;
 const le32 = (b: Uint8Array, o: number) => (b[o] | (b[o + 1] << 8) | (b[o + 2] << 16) | (b[o + 3] << 24)) >>> 0;
 const tag = (b: Uint8Array, o: number, n = 4) => String.fromCharCode(...b.subarray(o, o + n));
@@ -162,7 +163,7 @@ async function probeMp4(read: ReadRange, size: number): Promise<Probe> {
       if (!["avc1", "avc3", "hvc1", "mp4a", ".mp3"].includes(codec)) codecOk = false;
     }
     if (!stts || !stsc || !co) continue;
-    // Nombre d'échantillons contenus dans les 60 premières secondes.
+    // Nombre d'échantillons contenus dans l'extrait.
     let time = 0, samples = 0;
     for (let i = 0, n = u32(b, stts.body + 4); i < n && time < PREVIEW_SECONDS * scale; i++) {
       const c = u32(b, stts.body + 8 + i * 8), d = u32(b, stts.body + 12 + i * 8);

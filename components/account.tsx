@@ -121,8 +121,8 @@ export function Subscribe() {
     return () => clearTimeout(h);
   }, [pid, app.logged, call, reload]);
   return (
-    <div className="page sub"><h1>{t.subTitle}</h1>{app.premiumList.length > 0 && <p className="lead">{t.subText} <b dir="auto">{app.premiumList.map((c) => c.title).join(", ")}</b></p>}
-      <section className="box offer">
+    <div className="page sub"><h1>{t.subTitle}</h1><p className="lead">{t.subText}</p>
+      <section className="box offer"><p className="price"><b>{config.price}</b> {t.perMonth}</p>
         {me.full ? <p className="notice">{t.fullAccess}</p> : config.open && <p className="notice">{t.trial}</p>}
         {app.subscribed && <p className="ok"><Icon name="check" size={20} /> {t.activeUntil} {day(me.premiumUntil!, lang)}</p>}
         {state === "checking" && <p role="status"><span className="spin" /> {t.payChecking}</p>}{state === "paid" && <p className="notice" role="status">{t.payDone}</p>}{state === "failed" && !app.subscribed && <p className="alert" role="alert">{t.payFailed}</p>}
@@ -130,7 +130,7 @@ export function Subscribe() {
           : !app.logged ? <><p>{t.needLogin}</p><Link className="btn wide" href="/inscription?suite=/abonnement">{t.signUp}</Link><Link className="btn ghost wide" href="/connexion?suite=/abonnement">{t.signIn}</Link></>
           : config.pay === "wave" ? <><button className="btn wide" disabled={busy || state === "checking"} onClick={() => send(async () => { const r = await call<{ url: string }>("pay/checkout"); location.href = r.url; })}>{busy ? <span className="spin" /> : t.payWave}</button><p className="muted">{t.payOpen}</p></>
           : state === "sent" ? <p className="notice" role="status">{t.refSent}</p>
-          : <><h2>{t.payQr}</h2><p className="price"><b>{config.price}</b> {t.perMonth}</p>{config.waveQr && <img className="qr" src={config.waveQr} alt="QR Code Wave" width={240} height={240} />}{config.wavePhone && <p><b dir="ltr">{config.wavePhone}</b></p>}<p className="muted">{t.payQrText}</p>
+          : <><h2>{t.payQr}</h2>{config.waveQr && <img className="qr" src={config.waveQr} alt="QR Code Wave" width={240} height={240} />}{config.wavePhone && <p><b dir="ltr">{config.wavePhone}</b></p>}<p className="muted">{t.payQrText}</p>
             <form onSubmit={async (e) => { const v = values(e); if (await send(() => call("pay/claim", v))) { setState("sent"); reload(); } }}><Field label={t.waveRef} name="reference" required minLength={6} maxLength={40} autoCapitalize="characters" autoComplete="off" dir="ltr" /><button className="btn wide" disabled={busy}>{t.sendRef}</button></form></>}
         {note}</section>
     </div>
