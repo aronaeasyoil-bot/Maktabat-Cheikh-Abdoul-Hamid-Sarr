@@ -99,7 +99,7 @@ export function Home({ docs }: { docs: Doc[] }) {
       <Hero />
       <form className="home-search" role="search" onSubmit={(e) => { e.preventDefault(); router.push(`/recherche?q=${encodeURIComponent(q)}`); }}><SearchBox value={q} onChange={setQ} />
         {q.trim().length > 1 && <Suggest q={q} />}</form>
-      {app.ready && !app.premium && app.premiumList.length > 0 && <section className="box between offer-bar"><div><h2>{t.premiumT}</h2><p>{t.subText} <b dir="auto">{app.premiumList.map((c) => c.title).join(", ")}</b> · <b>{app.config.price}</b> {t.perMonth}</p></div><Link className="btn" href="/abonnement">{t.subscribe}</Link></section>}
+      {app.ready && !app.premium && app.premiumList.length > 0 && <section className="box between offer-bar"><div><h2>{t.premiumT}</h2><p>{t.subText} <b dir="auto">{app.premiumList.map((c) => c.title).join(", ")}</b></p></div><Link className="btn" href="/abonnement">{t.subscribe}</Link></section>}
       <div className="dailies">{L.daily && <Daily m={L.daily} label={t.dailyAudio} />}{L.dailyVideo && <Daily m={L.dailyVideo} label={t.dailyVideo} />}</div>
       {rail(t.continueL, "reprendre", L.going, t.continueEmpty)}
       <Rail title={t.collections} href="/bibliotheque">{alternate(bySize(catalog.collections).slice(0, 14)).map((c) => <CollectionCard key={c.id} c={c} />)}</Rail>

@@ -139,8 +139,8 @@ export function Gate() {
   const p = usePlayer(), { t, logged, config } = useApp(), locked = !config.free;
   const go = () => { p.setGate(false); p.setExpanded(false); };
   return (
-    <Dialog open={p.gate} onClose={() => p.setGate(false)} title={locked ? t.lockedT : t.previewOver}>
-      <div className="gate"><p>{locked ? t.lockedText : t.previewText}</p><p className="price"><b>{config.price}</b> {t.perMonth}</p>
+    <Dialog open={p.gate} onClose={() => p.setGate(false)} title={locked ? t.premiumT : t.previewOver}>
+      <div className="gate"><p>{locked ? t.lockedText : t.previewText}</p>
         {logged ? <Link className="btn wide" href="/abonnement" onClick={go}>{t.subscribe}</Link> : <><Link className="btn wide" href="/inscription?suite=/abonnement" onClick={go}>{t.signUp}</Link><Link className="btn ghost wide" href="/connexion?suite=/abonnement" onClick={go}>{t.signIn}</Link></>}
         {!locked && <button className="link" onClick={() => { p.setGate(false); p.next(); }}>{t.otherPreview}</button>}</div>
     </Dialog>
