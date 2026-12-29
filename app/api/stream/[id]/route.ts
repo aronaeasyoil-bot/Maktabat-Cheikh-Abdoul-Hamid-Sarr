@@ -12,13 +12,14 @@ export const maxDuration = 60;
 /** Chaque réponse est courte : le navigateur redemande la suite, l'accès est donc revérifié en continu. */
 const CHUNK = 3 * 1024 * 1024;
 
-/** Réservé à l'administrateur, aux accès offerts et aux abonnés. Répond faux si seule la première minute est permise. */
-async function allowed(id: string): Promise<boolean> {
+/** Les inscrits écoutent tout, sauf les collections premium, réservées à l'administrateur, aux accès offerts et aux abonnés. Répond faux si seule la première minute est permise. */
+async function allowed(id: string, premium: boolean): Promise<boolean> {
   if (await currentUser("admin")) return true;
   const u = await currentUser();
   if (!u) throw new ApiError(401, "login_required");
   // Au plus 60 contenus différents par heure : largement assez pour écouter, pas pour aspirer la bibliothèque.
   if ((await limit(`stream:${id}`, 1e9, 3600, u.id)) === 1) await limit("stream-new", 60, 3600, u.id);
+  if (!premium) return true;
   const s = await getSettings(); // phase d'essai et minute gratuite se règlent dans l'administration
   if (s.openAccess === "1" || (await hasFullAccess(u))) return true;
   if (s.freeMinute !== "1") throw new ApiError(403, "premium_required");
@@ -32,7 +33,7 @@ export function GET(req: Request, { params }: { params: Promise<{ id: string }> 
     if (!req.headers.has("range") || /^(document|iframe|frame|embed|object|image)$/.test(req.headers.get("sec-fetch-dest") ?? "")) throw new ApiError(403, "player_only");
     const src = /^[a-f0-9]{12}$/.test(id) ? await getSource(id) : null;
     if (!src) throw new ApiError(404, "not_found");
-    const full = await allowed(id);
+    const full = await allowed(id, src.premium);
     // Lien signé qui expire peu après la durée du contenu : inutile de le partager.
     if (full && src.ref.startsWith("r2:"))
       return new Response(null, { status: 302, headers: { location: presign("GET", src.ref.slice(3), Math.min(6 * 3600, Math.ceil(src.duration * 1.5) + 1800)), "cache-control": "no-store" } });

@@ -42,7 +42,7 @@ function useEngine() {
     const other = el === audio.current ? video.current : audio.current;
     if (other?.src) { other.pause(); other.removeAttribute("src"); other.load(); }
     const saved = at ?? L.app.progress.get(id) ?? 0;
-    const max = L.app.premium ? m.duration - 20 : FREE - 10;
+    const max = L.app.whole(id) ? m.duration - 20 : FREE - 10;
     L.start = saved > 3 && saved < max ? saved : 0;
     Object.assign(L, { loaded: id, heard: 0, last: L.start, counted: false, saved: Date.now() });
     setTime(L.start); setGate(false); setFailed(false);
@@ -53,10 +53,14 @@ function useEngine() {
   }, []);
 
   // Compte connu et sans abonnement : on propose l'abonnement, sans rien charger. Le serveur refuse de toute façon.
-  const shut = () => live.current.app.ready && live.current.app.locked;
+  const shut = (id: string) => live.current.app.ready && live.current.app.locked(id);
   const start = useCallback((ids: string[], index = 0, shuffled = false) => {
     if (!ids.length) return;
-    if (shut()) return setGate(true);
+    if (shuffled) { const open = ids.filter((id) => !shut(id)); if (open.length) { ids = open; index = 0; } }
+    if (shut(ids[index])) return setGate(true);
+    const from = ids[index];
+    ids = ids.filter((id) => !shut(id)); // la lecture automatique passe les contenus réservés
+    index = ids.indexOf(from);
     let q: Queue = { ids, index, plain: null };
     if (shuffled) q = { ids: mix(ids), index: 0, plain: ids };
     setQueue(q);
@@ -66,6 +70,7 @@ function useEngine() {
   const jump = useCallback((index: number) => {
     const q = { ...live.current.queue, index };
     if (!q.ids[index]) return;
+    if (shut(q.ids[index])) return setGate(true);
     setQueue(q); live.current.queue = q;
     load(q.ids[index], true, undefined);
   }, [load]);
@@ -78,7 +83,7 @@ function useEngine() {
     const L = live.current, el = elOf(L.current?.kind);
     if (!L.current || !el) return;
     if (!el.paused) return el.pause();
-    if (!L.app.premium && el.currentTime >= FREE - 0.5) return setGate(true);
+    if (!L.app.whole(L.current.id) && el.currentTime >= FREE - 0.5) return setGate(true);
     if (!el.src || el.error) return load(L.current.id, true, el.currentTime || undefined);
     setWaiting(el.readyState < 3);
     el.play().catch(() => {});
@@ -87,7 +92,7 @@ function useEngine() {
     const L = live.current, el = elOf(L.current?.kind);
     if (!L.current || !el) return;
     s = Math.max(0, Math.min(s, L.current.duration - 1));
-    if (!L.app.premium && s >= FREE) { el.pause(); setGate(true); return; }
+    if (!L.app.whole(L.current.id) && s >= FREE) { el.pause(); setGate(true); return; }
     if (el.readyState) el.currentTime = s; else L.start = s;
     L.last = s; setTime(s);
   }, []);
@@ -117,7 +122,7 @@ function useEngine() {
         const now = el.currentTime, step = now - L.last;
         setTime(now); L.last = now;
         if (step > 0 && step < 3) L.heard += step;
-        if (!L.app.premium && now >= FREE) return stop(el);
+        if (L.current && !L.app.whole(L.current.id) && now >= FREE) return stop(el);
         if (L.heard >= 20 && !L.counted && L.current) { L.counted = true; call("play", { media: L.current.id }).catch(() => {}); }
         if (Date.now() - L.saved > 12_000 && !el.paused) save();
       },
@@ -127,7 +132,7 @@ function useEngine() {
       pause: (e) => { if (mine(e)) { setPlaying(false); setWaiting(false); save(); } },
       ended: (e) => {
         if (!mine(e) || !L.current) return;
-        if (!L.app.premium && L.current.duration > FREE + 2) return stop(e.currentTarget as HTMLMediaElement);
+        if (!L.app.whole(L.current.id) && L.current.duration > FREE + 2) return stop(e.currentTarget as HTMLMediaElement);
         L.app.saveProgress(L.current.id, 0);
         if (L.sleep === "track") { setSleep(null); setPlaying(false); return; }
         if (L.repeat === "one") load(L.current.id, true, 0); else next(true);
@@ -135,9 +140,9 @@ function useEngine() {
       error: (e) => {
         const el = e.currentTarget as HTMLMediaElement;
         if (!mine(e) || !el.getAttribute("src")) return;
-        if (L.app.locked) { setPlaying(false); setWaiting(false); return; } // la suite est décidée dès que le compte est connu
+        if (L.current && L.app.locked(L.current.id)) { setPlaying(false); setWaiting(false); return; } // la suite est décidée dès que le compte est connu
         // La fin des octets gratuits peut être signalée comme une erreur réseau.
-        if (!L.app.premium && L.last > FREE - 12) return stop(el);
+        if (L.current && !L.app.whole(L.current.id) && L.last > FREE - 12) return stop(el);
         // Lien expiré après une longue pause : on en redemande un et on reprend au même endroit.
         if (L.current && L.last > 0 && Date.now() - L.retry > 60_000) { L.retry = Date.now(); return load(L.current.id, true, L.last); }
         setPlaying(false); setWaiting(false); setFailed(true);
@@ -185,22 +190,22 @@ function useEngine() {
     if (was.current === app.premium) return;
     was.current = app.premium;
     const L = live.current, el = elOf(L.current?.kind);
-    if (L.current && el) load(L.current.id, app.premium && !el.paused, app.premium ? el.currentTime : 0);
+    if (L.current && el && app.reserved(L.current.id)) load(L.current.id, app.premium && !el.paused, app.premium ? el.currentTime : 0);
   }, [app.premium, load]);
   // Pas d'abonnement : le lecteur se vide et la proposition s'affiche si la personne avait demandé une écoute.
   useEffect(() => {
     const L = live.current;
-    if (!app.ready || !app.locked || !L.current) return;
+    if (!app.ready || !L.current || !app.locked(L.current.id)) return;
     for (const el of [audio.current, video.current]) if (el) { el.pause(); el.removeAttribute("src"); el.load(); }
     setQueue(NONE); L.queue = NONE; L.loaded = "";
     setPlaying(false); setWaiting(false); setFailed(false); setExpanded(false); setGate(L.asked);
     L.asked = false;
-  }, [app.ready, app.locked, current]);
+  }, [app.ready, app.premium, app.config.free, current]);
   // Le compte arrive juste après la page : on rejoint la position enregistrée, même si l'écoute vient de commencer.
   useEffect(() => {
     const L = live.current, el = elOf(L.current?.kind), at = L.current ? L.app.progress.get(L.current.id) ?? 0 : 0;
     if (!app.ready || !app.logged || !L.current || !el || L.start || el.currentTime > 8) return;
-    if (at <= 3 || at >= (L.app.premium ? L.current.duration - 20 : FREE - 10)) return;
+    if (at <= 3 || at >= (L.app.whole(L.current.id) ? L.current.duration - 20 : FREE - 10)) return;
     L.start = L.last = at; setTime(at);
     if (el.readyState) el.currentTime = at;
   }, [app.ready, app.logged]);
@@ -277,6 +282,7 @@ function useEngine() {
       return { ids: [...q.ids.slice(0, q.index + 1), ...mix(q.ids.slice(q.index + 1))], index: q.index, plain: q.ids };
     }),
     add: (id: string, soon: boolean) => {
+      if (shut(id)) return setGate(true);
       if (live.current.queue.index < 0) return start([id]);
       setQueue((q) => { const ids = [...q.ids]; ids.splice(soon ? q.index + 1 : ids.length, 0, id); return { ...q, ids, plain: q.plain ? [...q.plain, id] : null }; });
     },

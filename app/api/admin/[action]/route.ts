@@ -37,7 +37,7 @@ export const GET = (_: Request, { params }: Ctx) => guard(async () => {
     }
     case "content": return json({
       media: await query(`select id,kind,title,collection_id as collection,part,category,sort,duration,cover,status,featured,missing,description,ext from media order by collection_id,sort,title`),
-      collections: await query("select id,title,category,cover,sort,description,hidden from collections order by sort"),
+      collections: await query("select id,title,category,cover,sort,description,hidden,premium from collections order by sort"),
       files: await query("select id,name,mime from files order by created_at desc limit 200"),
     });
     case "users": return json({ users: await query(`select u.id,u.email,u.name,u.first_name,u.last_name,u.phone,u.country,u.role,u.disabled,u.full_access,u.created_at,coalesce(p.n,0) as plays,p.last,
@@ -77,9 +77,9 @@ export const POST = (req: Request, { params }: Ctx) => guard(async () => {
         [str(b.id, 12), str(b.title, 160), str(b.collection, 120), cat(b.category), int(b.sort), safeUrl(b.cover) ?? COVER, Boolean(b.featured), opt(b.description, 2000), Boolean(b.hidden), opt(b.part, 120) ?? ""]);
       break;
     case "collection-save":
-      await query(`insert into collections (id,title,category,sort,cover,description,hidden) values ($1,$2,$3,$4,$5,$6,$7)
-        on conflict (id) do update set title=$2,category=$3,sort=$4,cover=$5,description=$6,hidden=$7`,
-        [b.id ? str(b.id, 120) : `${slug(str(b.title, 160))}-${uuid().slice(0, 4)}`, str(b.title, 160), cat(b.category), int(b.sort), safeUrl(b.cover) ?? COVER, opt(b.description, 2000), Boolean(b.hidden)]);
+      await query(`insert into collections (id,title,category,sort,cover,description,hidden,premium) values ($1,$2,$3,$4,$5,$6,$7,$8)
+        on conflict (id) do update set title=$2,category=$3,sort=$4,cover=$5,description=$6,hidden=$7,premium=$8`,
+        [b.id ? str(b.id, 120) : `${slug(str(b.title, 160))}-${uuid().slice(0, 4)}`, str(b.title, 160), cat(b.category), int(b.sort), safeUrl(b.cover) ?? COVER, opt(b.description, 2000), Boolean(b.hidden), Boolean(b.premium)]);
       if (b.id && b.applyCategory) await query("update media set category=$2 where collection_id=$1", [b.id, b.category]);
       break;
     case "user-save": {

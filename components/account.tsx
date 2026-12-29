@@ -121,7 +121,7 @@ export function Subscribe() {
     return () => clearTimeout(h);
   }, [pid, app.logged, call, reload]);
   return (
-    <div className="page sub"><h1>{t.subTitle}</h1><p className="lead">{t.subText}</p>
+    <div className="page sub"><h1>{t.subTitle}</h1>{app.premiumList.length > 0 && <p className="lead">{t.subText} <b dir="auto">{app.premiumList.map((c) => c.title).join(", ")}</b></p>}
       <section className="box offer"><p className="price"><b>{config.price}</b> {t.perMonth}</p>
         {me.full ? <p className="notice">{t.fullAccess}</p> : config.open && <p className="notice">{t.trial}</p>}
         {app.subscribed && <p className="ok"><Icon name="check" size={20} /> {t.activeUntil} {day(me.premiumUntil!, lang)}</p>}

@@ -117,8 +117,10 @@ function useAppValue(p: { catalog: Catalog; accounts: boolean; config: Config })
   const signOut = useCallback(async () => { await call("auth/logout"); setMe((m) => ({ ...m, full: false, user: null, premiumUntil: null, favorites: [], progress: [], playlists: [], payments: [], notices: [] })); }, []);
 
   const premium = config.open || me.full || subscribed(me);
+  const reserved = (id: string) => Boolean(maps.collections.get(maps.media.get(id)?.collection ?? "")?.premium);
   return {
-    catalog, lang, t, ready, ...maps, me, setMe, logged, premium, /** Rien à écouter sans abonnement. */ locked: !premium && !config.free, subscribed: subscribed(me), config, favorites, progress, recent: lib.progress, favoriteIds: lib.favorites, playlists: lib.playlists,
+    catalog, lang, t, ready, ...maps, me, setMe, logged, premium, reserved, /** S'écoute en entier. */ whole: (id: string) => premium || !reserved(id), /** Rien à écouter sans abonnement. */ locked: (id: string) => !premium && !config.free && reserved(id),
+    premiumList: catalog.collections.filter((c) => c.premium), subscribed: subscribed(me), config, favorites, progress, recent: lib.progress, favoriteIds: lib.favorites, playlists: lib.playlists,
     toggleFavorite, saveProgress, clearHistory, createPlaylist, setPlaylist, deletePlaylist, reload, signedIn, signOut, say, err, toast, call,
   };
 }

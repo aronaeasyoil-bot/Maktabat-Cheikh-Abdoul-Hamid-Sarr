@@ -7,11 +7,11 @@ import { Bars, Dialog, Fav, Pic, useActions } from "./ui.tsx";
 import { Icon } from "./icons.tsx";
 
 function Seek({ thin }: { thin?: boolean }) {
-  const { current: m, seek } = usePlayer(), time = useTime(), { t, premium } = useApp();
+  const { current: m, seek } = usePlayer(), time = useTime(), { t, whole } = useApp();
   const [drag, setDrag] = useState<number | null>(null);
   if (!m) return null;
   const v = Math.min(drag ?? time, m.duration);
-  const style = { "--p": `${(v / m.duration) * 100}%`, "--f": premium ? "100%" : `${(60 / m.duration) * 100}%` } as React.CSSProperties;
+  const style = { "--p": `${(v / m.duration) * 100}%`, "--f": whole(m.id) ? "100%" : `${(60 / m.duration) * 100}%` } as React.CSSProperties;
   return (
     <div className={`seek${thin ? " thin" : ""}`} dir="ltr">
       <span>{clock(v)}</span>
@@ -81,7 +81,7 @@ export function PlayerBar() {
       <i className="hair" style={{ width: `${Math.min(100, (time / m.duration) * 100)}%` }} />
       <button className="what" onClick={() => p.setExpanded(true)} aria-label={`${t.openPlayer} : ${m.title}`}>
         <span className="thumb" data-video-slot={p.isVideo ? "mini" : undefined}><Pic src={m.cover} sizes="56px" /></span>
-        <span className="txt"><b dir="auto">{m.title}</b><small>{p.playing && <Bars />}{app.premium ? app.collections.get(m.collection)?.title : t.previewBadge}</small></span>
+        <span className="txt"><b dir="auto">{m.title}</b><small>{p.playing && <Bars />}{app.whole(m.id) ? app.collections.get(m.collection)?.title : t.previewBadge}</small></span>
       </button>
       <div className="mid"><Transport /><Seek thin /></div>
       <div className="mini"><Fav id={m.id} /><button className="ib solid" aria-label={p.playing ? t.pause : t.play} onClick={p.toggle}>{p.waiting && p.playing ? <span className="spin" /> : <Icon name={p.playing ? "pause" : "play"} />}</button><button className="ib" aria-label={t.next} onClick={p.next}><Icon name="next" size={20} /></button></div>
@@ -136,7 +136,7 @@ export function FullPlayer() {
 }
 
 export function Gate() {
-  const p = usePlayer(), { t, logged, config, locked } = useApp();
+  const p = usePlayer(), { t, logged, config } = useApp(), locked = !config.free;
   const go = () => { p.setGate(false); p.setExpanded(false); };
   return (
     <Dialog open={p.gate} onClose={() => p.setGate(false)} title={locked ? t.lockedT : t.previewOver}>

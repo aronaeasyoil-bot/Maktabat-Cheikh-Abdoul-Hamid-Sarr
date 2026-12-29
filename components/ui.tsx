@@ -84,7 +84,7 @@ export function MediaCard({ m, list, wide }: { m: PublicMedia; list: PublicMedia
         {pos > 5 && <span className="done"><i style={{ width: `${Math.min(100, (pos / m.duration) * 100)}%` }} /></span>}
       </div>
       <Link href={`/ecouter/${m.id}`}><h3 dir="auto">{m.title}</h3></Link>
-      <p><Icon name={m.kind === "video" ? "full" : "volume"} size={14} /> {clock(m.duration)}</p>
+      <p><Icon name={m.kind === "video" ? "full" : "volume"} size={14} /> {clock(m.duration)}{app.reserved(m.id) && <span className="prem">{t.premium}</span>}</p>
     </article>
   );
 }
@@ -93,7 +93,7 @@ export function CollectionCard({ c }: { c: Collection }) {
   return (
     <Link className="ccard" href={`/collections/${c.id}`}>
       <Pic src={c.cover} sizes="(max-width:700px) 44vw, 220px" />
-      <span><b dir="auto">{c.title}</b><small>{parts > 1 && `${parts} ${t.folders} · `}{n} {n > 1 ? t.items : t.item}</small></span>
+      <span><b dir="auto">{c.title}</b><small>{parts > 1 && `${parts} ${t.folders} · `}{n} {n > 1 ? t.items : t.item}{c.premium && <i className="prem">{t.premium}</i>}</small></span>
     </Link>
   );
 }
@@ -105,7 +105,7 @@ export function Track({ m, list, n, end }: { m: PublicMedia; list: PublicMedia[]
       <button className="go" onClick={() => (here ? pl.toggle() : pl.start(list.map((x) => x.id), list.indexOf(m)))} aria-label={`${here && pl.playing ? t.pause : t.play} : ${m.title}`}>
         <span className="num">{here && pl.playing ? <Bars /> : n ?? <Icon name="play" size={18} />}</span>
         <span className="thumb"><Pic src={m.cover} sizes="48px" /></span>
-        <span className="txt"><b dir="auto">{m.title}</b><small dir="auto">{app.collections.get(m.collection)?.title}{pos > 5 && ` · ${clock(pos)}`}</small></span>
+        <span className="txt"><b dir="auto">{m.title}</b><small dir="auto">{app.collections.get(m.collection)?.title}{pos > 5 && ` · ${clock(pos)}`}{app.reserved(m.id) && <i className="prem">{t.premium}</i>}</small></span>
       </button>
       <span className="dur">{clock(m.duration)}</span>
       <Fav id={m.id} />
