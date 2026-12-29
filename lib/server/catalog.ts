@@ -51,7 +51,7 @@ export async function getSource(id: string): Promise<(Source & { bytes: number; 
   return m && c.sources[id] ? { ...c.sources[id], bytes: m.bytes, mime: m.mime, duration: m.duration } : null;
 }
 
-export const DEFAULTS = { price: "500", supportEmail: "contact@maktabatchs.org", whatsapp: "+221 77 310 16 95", waveQr: "", wavePhone: "", dailyAudio: "", dailyVideo: "", openAccess: "" };
+export const DEFAULTS = { price: "500", supportEmail: "contact@maktabatchs.org", whatsapp: "+221 77 310 16 95", waveQr: "", wavePhone: "", dailyAudio: "", dailyVideo: "", openAccess: "", freeMinute: "" };
 export type Settings = typeof DEFAULTS;
 /** Réglages relus en direct : utilisés pour l'accès aux médias et les paiements. */
 export async function getSettings(): Promise<Settings> {
@@ -64,6 +64,6 @@ export const publicConfig = keep("config", async () => {
   const s = await getSettings();
   return {
     price: Number(s.price), pay: hasWaveApi() ? "wave" as const : s.waveQr || s.wavePhone ? "qr" as const : null, waveQr: s.waveQr, wavePhone: s.wavePhone, mail: hasMail(),
-    supportEmail: s.supportEmail, whatsapp: s.whatsapp, dailyAudio: s.dailyAudio, dailyVideo: s.dailyVideo, open: s.openAccess === "1",
+    supportEmail: s.supportEmail, whatsapp: s.whatsapp, dailyAudio: s.dailyAudio, dailyVideo: s.dailyVideo, open: s.openAccess === "1", free: s.freeMinute === "1",
   };
 });

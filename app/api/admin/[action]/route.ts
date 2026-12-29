@@ -40,7 +40,7 @@ export const GET = (_: Request, { params }: Ctx) => guard(async () => {
       collections: await query("select id,title,category,cover,sort,description,hidden from collections order by sort"),
       files: await query("select id,name,mime from files order by created_at desc limit 200"),
     });
-    case "users": return json({ users: await query(`select u.id,u.email,u.name,u.first_name,u.last_name,u.phone,u.country,u.role,u.disabled,u.created_at,coalesce(p.n,0) as plays,p.last,
+    case "users": return json({ users: await query(`select u.id,u.email,u.name,u.first_name,u.last_name,u.phone,u.country,u.role,u.disabled,u.full_access,u.created_at,coalesce(p.n,0) as plays,p.last,
       (select max(ends_at) from subscriptions s where s.user_id=u.id and not cancelled and ends_at>now()) as until
       from users u left join (select user_id,count(*)::int as n,max(played_at) as last from plays where user_id is not null group by user_id) p on p.user_id=u.id order by u.created_at desc limit 10000`),
       guests: (await query("select count(*)::int as n from plays where user_id is null"))[0].n });
@@ -89,6 +89,7 @@ export const POST = (req: Request, { params }: Ctx) => guard(async () => {
       if (b.disabled) await query("delete from sessions where user_id=$1", [id]);
       break;
     }
+    case "user-access": await query("update users set full_access=$2 where id=$1 and role<>'admin'", [uid(b.id), Boolean(b.full)]); break;
     case "subscription-cancel": await query("update subscriptions set cancelled=true where user_id=$1 and ends_at>now()", [uid(b.user)]); break;
     case "payment-approve":
       if (!(await activate(uid(b.id), admin.id))) throw new ApiError(409, "already_processed");
@@ -131,7 +132,7 @@ export const POST = (req: Request, { params }: Ctx) => guard(async () => {
       return json({ url: `${siteUrl()}/reinitialiser#${token}` });
     }
     case "settings-save": {
-      const s = { price: String(int(b.price, 100000)), supportEmail: email(b.supportEmail), whatsapp: opt(b.whatsapp, 30) ? phoneOf(b.whatsapp, "SN").show : "", waveQr: safeUrl(b.waveQr) ?? "", wavePhone: opt(b.wavePhone, 30) ?? "", dailyAudio: opt(b.dailyAudio, 12) ?? "", dailyVideo: opt(b.dailyVideo, 12) ?? "", openAccess: b.openAccess ? "1" : "" };
+      const s = { price: String(int(b.price, 100000)), supportEmail: email(b.supportEmail), whatsapp: opt(b.whatsapp, 30) ? phoneOf(b.whatsapp, "SN").show : "", waveQr: safeUrl(b.waveQr) ?? "", wavePhone: opt(b.wavePhone, 30) ?? "", dailyAudio: opt(b.dailyAudio, 12) ?? "", dailyVideo: opt(b.dailyVideo, 12) ?? "", openAccess: b.openAccess ? "1" : "", freeMinute: b.freeMinute ? "1" : "" };
       if (Number(s.price) < 1) throw new ApiError(400, "invalid_number");
       for (const [k, v] of Object.entries(s)) await query("insert into settings (key,value) values ($1,$2) on conflict (key) do update set value=excluded.value", [k, v]);
       break;

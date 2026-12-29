@@ -3,7 +3,7 @@ import { createHash, randomBytes, randomUUID, scrypt, timingSafeEqual } from "no
 import { cookies, headers } from "next/headers";
 import { ApiError, hasDatabase, query } from "./db.ts";
 
-export type User = { id: string; email: string | null; name: string; first_name: string | null; last_name: string | null; phone: string | null; country: string | null; role: string; locale: string; created_at: string };
+export type User = { id: string; email: string | null; name: string; first_name: string | null; last_name: string | null; phone: string | null; country: string | null; role: string; locale: string; full_access: boolean; created_at: string };
 const DAY = 86400_000;
 export const COOKIE = { member: "mk_session", admin: "mk_admin" } as const;
 type Kind = keyof typeof COOKIE;
@@ -53,7 +53,7 @@ export async function currentUser(kind: Kind = "member"): Promise<User | null> {
   const token = (await cookies()).get(COOKIE[kind])?.value;
   if (!token || !hasDatabase()) return null;
   const [u] = await query<User>(
-    `select u.id,u.email,u.name,u.first_name,u.last_name,u.phone,u.country,u.role,u.locale,u.created_at from sessions s join users u on u.id=s.user_id
+    `select u.id,u.email,u.name,u.first_name,u.last_name,u.phone,u.country,u.role,u.locale,u.full_access,u.created_at from sessions s join users u on u.id=s.user_id
      where s.token_hash=$1 and s.kind=$2 and s.expires_at>now() and not u.disabled${kind === "admin" ? " and u.role='admin'" : ""}`, [sha(token), kind]);
   return u ?? null;
 }
@@ -72,6 +72,9 @@ export async function subscriptionEnd(userId: string): Promise<string | null> {
     "select max(ends_at) as ends_at from subscriptions where user_id=$1 and not cancelled and ends_at>now()", [userId]);
   return r?.ends_at ? new Date(r.ends_at).toISOString() : null;
 }
+
+/** Écoute complète : administrateur, accès offert par lui, ou abonnement payé et vérifié. */
+export const hasFullAccess = async (u: User) => u.role === "admin" || u.full_access || Boolean(await subscriptionEnd(u.id));
 
 /** Limite de tentatives stockée en base, donc valable sur tous les serveurs. */
 export async function limit(name: string, max: number, seconds: number, extra = "") {

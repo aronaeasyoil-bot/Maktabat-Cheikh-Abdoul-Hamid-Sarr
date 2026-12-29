@@ -6,7 +6,7 @@ import type { Me, Playlist } from "@/lib/server/me.ts";
 import { buildIndex, searchIndex } from "@/lib/search.ts";
 import { DICTS, isLang, type Dict, type Lang } from "@/lib/i18n.ts";
 
-export type Config = { price: number; pay: "wave" | "qr" | null; waveQr: string; wavePhone: string; mail: boolean; supportEmail: string; whatsapp: string; dailyAudio: string; dailyVideo: string; open: boolean; day: number };
+export type Config = { price: number; pay: "wave" | "qr" | null; waveQr: string; wavePhone: string; mail: boolean; supportEmail: string; whatsapp: string; dailyAudio: string; dailyVideo: string; open: boolean; free: boolean; day: number };
 type Local = Pick<Me, "favorites" | "progress" | "playlists">;
 const EMPTY: Local = { favorites: [], progress: [], playlists: [] };
 const KEY = "mk_library";
@@ -24,7 +24,7 @@ const subscribed = (me: Me) => Boolean(me.premiumUntil && new Date(me.premiumUnt
 const useEarly = typeof window === "undefined" ? useEffect : useLayoutEffect;
 function useAppValue(p: { catalog: Catalog; accounts: boolean; config: Config }) {
   const { catalog } = p;
-  const [me, setMe] = useState<Me>({ accounts: p.accounts, access: true, user: null, premiumUntil: null, favorites: [], progress: [], playlists: [], payments: [], notices: [] });
+  const [me, setMe] = useState<Me>({ accounts: p.accounts, access: true, full: false, user: null, premiumUntil: null, favorites: [], progress: [], playlists: [], payments: [], notices: [] });
   const [config, setConfig] = useState(p.config);
   const [ready, setReady] = useState(false);
   const [lang, setLang] = useState<Lang>("fr");
@@ -114,10 +114,11 @@ function useAppValue(p: { catalog: Catalog; accounts: boolean; config: Config })
     }
     await reload();
   }, [local, reload]);
-  const signOut = useCallback(async () => { await call("auth/logout"); setMe((m) => ({ ...m, user: null, premiumUntil: null, favorites: [], progress: [], playlists: [], payments: [], notices: [] })); }, []);
+  const signOut = useCallback(async () => { await call("auth/logout"); setMe((m) => ({ ...m, full: false, user: null, premiumUntil: null, favorites: [], progress: [], playlists: [], payments: [], notices: [] })); }, []);
 
+  const premium = config.open || me.full || subscribed(me);
   return {
-    catalog, lang, t, ready, ...maps, me, setMe, logged, premium: config.open || subscribed(me), subscribed: subscribed(me), config, favorites, progress, recent: lib.progress, favoriteIds: lib.favorites, playlists: lib.playlists,
+    catalog, lang, t, ready, ...maps, me, setMe, logged, premium, /** Rien à écouter sans abonnement. */ locked: !premium && !config.free, subscribed: subscribed(me), config, favorites, progress, recent: lib.progress, favoriteIds: lib.favorites, playlists: lib.playlists,
     toggleFavorite, saveProgress, clearHistory, createPlaylist, setPlaylist, deletePlaylist, reload, signedIn, signOut, say, err, toast, call,
   };
 }

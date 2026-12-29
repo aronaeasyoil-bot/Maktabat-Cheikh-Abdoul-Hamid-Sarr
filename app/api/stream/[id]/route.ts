@@ -1,7 +1,7 @@
 import { createReadStream } from "node:fs";
 import path from "node:path";
 import { Readable } from "node:stream";
-import { currentUser, limit, subscriptionEnd } from "@/lib/server/auth.ts";
+import { currentUser, hasFullAccess, limit } from "@/lib/server/auth.ts";
 import { getSettings, getSource } from "@/lib/server/catalog.ts";
 import { ApiError } from "@/lib/server/db.ts";
 import { guard } from "@/lib/server/http.ts";
@@ -12,17 +12,17 @@ export const maxDuration = 60;
 /** Chaque réponse est courte : le navigateur redemande la suite, l'accès est donc revérifié en continu. */
 const CHUNK = 3 * 1024 * 1024;
 
-/** Il faut être inscrit pour écouter ; l'écoute complète demande un abonnement, sauf pendant la phase d'essai. */
+/** Réservé à l'administrateur, aux accès offerts et aux abonnés. Répond faux si seule la première minute est permise. */
 async function allowed(id: string): Promise<boolean> {
+  if (await currentUser("admin")) return true;
   const u = await currentUser();
-  if (!u) {
-    if (await currentUser("admin")) return true;
-    throw new ApiError(401, "login_required");
-  }
+  if (!u) throw new ApiError(401, "login_required");
   // Au plus 60 contenus différents par heure : largement assez pour écouter, pas pour aspirer la bibliothèque.
   if ((await limit(`stream:${id}`, 1e9, 3600, u.id)) === 1) await limit("stream-new", 60, 3600, u.id);
-  if ((await getSettings()).openAccess === "1") return true; // réglée dans l'administration
-  return Boolean(await subscriptionEnd(u.id));
+  const s = await getSettings(); // phase d'essai et minute gratuite se règlent dans l'administration
+  if (s.openAccess === "1" || (await hasFullAccess(u))) return true;
+  if (s.freeMinute !== "1") throw new ApiError(403, "premium_required");
+  return false;
 }
 
 export function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {

@@ -30,7 +30,7 @@ function useEngine() {
 
   const current = queue.index >= 0 ? app.media.get(queue.ids[queue.index]) ?? null : null;
   // État lu par les écouteurs du lecteur, toujours à jour sans les réinstaller.
-  const live = useRef({ app, queue, repeat, rate, sleep, current, loaded: "", heard: 0, last: 0, counted: false, saved: 0, start: 0, retry: 0 });
+  const live = useRef({ app, queue, repeat, rate, sleep, current, loaded: "", heard: 0, last: 0, counted: false, saved: 0, start: 0, retry: 0, asked: false });
   Object.assign(live.current, { app, queue, repeat, rate, sleep, current });
   const elOf = (kind?: string) => (kind === "video" ? video.current : audio.current);
 
@@ -38,6 +38,7 @@ function useEngine() {
     const L = live.current, m = L.app.media.get(id);
     const el = elOf(m?.kind);
     if (!m || !el) return;
+    if (go) L.asked = true;
     const other = el === audio.current ? video.current : audio.current;
     if (other?.src) { other.pause(); other.removeAttribute("src"); other.load(); }
     const saved = at ?? L.app.progress.get(id) ?? 0;
@@ -51,8 +52,11 @@ function useEngine() {
     if (go) { setWaiting(true); el.play().catch((e) => { if (e?.name === "NotAllowedError") { setPlaying(false); setWaiting(false); } }); }
   }, []);
 
+  // Compte connu et sans abonnement : on propose l'abonnement, sans rien charger. Le serveur refuse de toute façon.
+  const shut = () => live.current.app.ready && live.current.app.locked;
   const start = useCallback((ids: string[], index = 0, shuffled = false) => {
     if (!ids.length) return;
+    if (shut()) return setGate(true);
     let q: Queue = { ids, index, plain: null };
     if (shuffled) q = { ids: mix(ids), index: 0, plain: ids };
     setQueue(q);
@@ -131,11 +135,13 @@ function useEngine() {
       error: (e) => {
         const el = e.currentTarget as HTMLMediaElement;
         if (!mine(e) || !el.getAttribute("src")) return;
+        if (L.app.locked) { setPlaying(false); setWaiting(false); return; } // la suite est décidée dès que le compte est connu
         // La fin des octets gratuits peut être signalée comme une erreur réseau.
         if (!L.app.premium && L.last > FREE - 12) return stop(el);
         // Lien expiré après une longue pause : on en redemande un et on reprend au même endroit.
         if (L.current && L.last > 0 && Date.now() - L.retry > 60_000) { L.retry = Date.now(); return load(L.current.id, true, L.last); }
         setPlaying(false); setWaiting(false); setFailed(true);
+        L.app.reload().catch(() => {}); // l'abonnement a peut-être pris fin
       },
     };
     els.forEach((el) => Object.entries(on).forEach(([k, f]) => el.addEventListener(k, f)));
@@ -181,6 +187,15 @@ function useEngine() {
     const L = live.current, el = elOf(L.current?.kind);
     if (L.current && el) load(L.current.id, app.premium && !el.paused, app.premium ? el.currentTime : 0);
   }, [app.premium, load]);
+  // Pas d'abonnement : le lecteur se vide et la proposition s'affiche si la personne avait demandé une écoute.
+  useEffect(() => {
+    const L = live.current;
+    if (!app.ready || !app.locked || !L.current) return;
+    for (const el of [audio.current, video.current]) if (el) { el.pause(); el.removeAttribute("src"); el.load(); }
+    setQueue(NONE); L.queue = NONE; L.loaded = "";
+    setPlaying(false); setWaiting(false); setFailed(false); setExpanded(false); setGate(L.asked);
+    L.asked = false;
+  }, [app.ready, app.locked, current]);
   // Le compte arrive juste après la page : on rejoint la position enregistrée, même si l'écoute vient de commencer.
   useEffect(() => {
     const L = live.current, el = elOf(L.current?.kind), at = L.current ? L.app.progress.get(L.current.id) ?? 0 : 0;

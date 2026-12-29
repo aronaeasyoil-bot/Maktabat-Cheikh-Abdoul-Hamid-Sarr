@@ -99,6 +99,7 @@ export function Home({ docs }: { docs: Doc[] }) {
       <Hero />
       <form className="home-search" role="search" onSubmit={(e) => { e.preventDefault(); router.push(`/recherche?q=${encodeURIComponent(q)}`); }}><SearchBox value={q} onChange={setQ} />
         {q.trim().length > 1 && <Suggest q={q} />}</form>
+      {app.ready && app.locked && <section className="box between offer-bar"><div><h2>{t.premiumT}</h2><p>{t.subText} <b>{app.config.price}</b> {t.perMonth}.</p></div><Link className="btn" href="/abonnement">{t.subscribe}</Link></section>}
       <div className="dailies">{L.daily && <Daily m={L.daily} label={t.dailyAudio} />}{L.dailyVideo && <Daily m={L.dailyVideo} label={t.dailyVideo} />}</div>
       {rail(t.continueL, "reprendre", L.going, t.continueEmpty)}
       <Rail title={t.collections} href="/bibliotheque">{alternate(bySize(catalog.collections).slice(0, 14)).map((c) => <CollectionCard key={c.id} c={c} />)}</Rail>
@@ -231,7 +232,7 @@ export function MediaView({ id }: { id: string }) {
   return (
     <div className="page">
       <header className="lhead"><div className="cover" data-video-slot={here && m.kind === "video" ? "page" : undefined}><Pic src={m.cover} sizes="(max-width:700px) 60vw, 300px" priority /></div>
-        <div><Link className="muted" href={`/collections/${c.id}`} dir="auto">{c.title}</Link><h1 dir="auto">{m.title}</h1><p className="muted">{longTime(m.duration, t)}{!app.premium && ` · ${t.previewBadge}`}</p>{m.description && <p dir="auto">{m.description}</p>}
+        <div><Link className="muted" href={`/collections/${c.id}`} dir="auto">{c.title}</Link><h1 dir="auto">{m.title}</h1><p className="muted">{longTime(m.duration, t)}{!app.premium && ` · ${app.locked ? t.premium : t.previewBadge}`}</p>{m.description && <p dir="auto">{m.description}</p>}
           <div className="cta"><button className="btn" onClick={() => (here ? pl.toggle() : pl.start(list.map((x) => x.id), list.indexOf(m)))}>{here && pl.playing ? <Bars /> : <Icon name="play" size={20} />}{here && pl.playing ? t.pause : m.kind === "video" ? t.watch : t.listen}</button><Fav id={id} /><button className="ib" onClick={() => open(m)} aria-label={t.more}><Icon name="more" /></button></div></div>
       </header>
       {near.length > 0 && <Rail title={t.relatedT} href={`/collections/${c.id}`}>{near.map((x) => <MediaCard key={x.id} m={x} list={list} />)}</Rail>}
